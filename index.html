@@ -297,7 +297,7 @@ function home(s){
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
   ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${s.total_lessons}강 완료${st.w>=0?` · 이번 주 목표 ${s.weeks[st.w].a}~${s.weeks[st.w].b}강`:' · 아직 시작 전이에요'}</div></div>
   ${recCard(s)}
-  <div class="sub" style="margin:0 4px 8px">강의 번호를 눌러 완료하고 소감을 남겨요. (초록 테두리 = 이번 주 목표)</div><div class="cols">`;
+  <div class="cols">`;
   (s.weeks||[]).forEach((w,i)=>{
     const[a,b]=wr(s,i);let c='';
     for(let n=w.a;n<=w.b;n++)c+=`<button class="chip ${d[n]?'d':''} ${i===st.w?'t':''}" data-a="les" data-v="${n}">${d[n]?ck()+' ':''}${n}</button>`;
