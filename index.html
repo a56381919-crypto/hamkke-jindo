@@ -272,7 +272,7 @@ function status(s,lead){
   const mem=state.members[s.id]||[];
   if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 스터디원이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
-  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div><div class="sub" style="margin-bottom:8px">이름 옆 <b>💬 피드백</b> 버튼으로 칭찬과 응원을 보낼 수 있어요.</div>`:''}`;
+  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div>`:''}`;
   rows.forEach(r=>{
     const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
     const btn=lead&&r.uid!==state.user.id?`<button class="ghost btn-s" data-a="fb-open" data-v="${r.uid}">💬 피드백</button>`:'';
@@ -328,6 +328,13 @@ function modal(s){
       });
     }
   }
+  else if(m.t==='del'){
+    if(!s)return'';
+    const mem=state.members[s.id]||[],n=mem.length,tot=Object.keys(state.done[s.id]||{}).reduce((a,k)=>a+Object.keys(state.done[s.id][k]).length,0),fb=(state.feedbacks[s.id]||[]).length;
+    b=`<h2>스터디를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 스터디가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 스터디 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div></div>
+    <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 스터디를 삭제합니다.</span></label>${err}
+    <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'스터디 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
+  }
   else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 강의 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
   else if(m.t==='skin')b=skinUI();
   else if(m.t==='les'){
@@ -357,7 +364,8 @@ function render(){
     h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 스터디</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
     <div class="card"><div class="row sp"><h2 style="margin:0">${esc(s.name)}</h2>${lead?`<span class="badge b-리더">${isPart?'리더':'스터디 매니저'}</span>`:''}</div>
-    <div class="sub">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div></div>`;
+    <div class="sub">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div>
+    ${lead?`<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="ghost btn-s" data-a="m-del">스터디 삭제</button></div>`:''}</div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
     const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
@@ -549,6 +557,21 @@ document.addEventListener('click',async e=>{
     state.modal=null;state.msg='주차를 새로 나눴어요.';
     await saveWeeks(s);render();return;
   }
+  if(a==='del-go'){
+    if(!isL(s)||!state.modal||!state.modal.ok||state.busy)return;
+    state.busy=true;state.merr='';render();
+    const{data:gone,error}=await sb.from('studies').delete().eq('id',s.id).select('id');
+    state.busy=false;
+    if(error||!gone||!gone.length){state.merr='삭제하지 못했어요: '+(error?error.message:'권한이 없어요. 스터디를 만든 사람만 삭제할 수 있어요.');render();return}
+    state.studies=state.studies.filter(x=>x.id!==s.id);
+    delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];
+    try{localStorage.removeItem(fbcKey(s))}catch(e){}
+    const next=state.studies[0];
+    state.sid=next?next.id:'';
+    if(next)localStorage.setItem('hj_sid',next.id);else localStorage.removeItem('hj_sid');
+    state.tab=next?(state.tab==='home'&&!(state.members[next.id]||[]).includes(state.user.id)?'stat':state.tab):'home';
+    state.modal=null;state.merr='';state.msg='스터디가 삭제되었어요.';render();return;
+  }
   if(a==='pdel'){
     if(!isL(s)||s.weeks.length<2)return;
     s.weeks.splice(+v,1);s.end_date=s.weeks[s.weeks.length-1].e;
@@ -559,6 +582,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='sel'){state.sid=t.value;localStorage.setItem('hj_sid',t.value);render();return}
+  if(t.id==='del-ok'){if(state.modal&&state.modal.t==='del'){state.modal.ok=t.checked;render()}return}
   if(t.dataset.a==='wf'||t.dataset.a==='sf'){
     const s=cur(),k=t.dataset.f;if(!isL(s)||!t.value)return;
     if(t.dataset.a==='wf')s.weeks[+t.dataset.v][k]=(k==='a'||k==='b')?Math.max(1,Math.min(s.total_lessons,+t.value||1)):t.value;

@@ -103,6 +103,8 @@ create policy "studies_update_leader" on public.studies
   for update to authenticated
   using (leader_id = auth.uid());
 
+-- 스터디 삭제: 스터디를 만든 리더만 가능. study_members / completions / study_feedbacks 는
+-- study_id 가 studies(id) 를 ON DELETE CASCADE 로 참조하므로 함께 삭제된다.
 drop policy if exists "studies_delete_leader" on public.studies;
 create policy "studies_delete_leader" on public.studies
   for delete to authenticated
@@ -245,3 +247,8 @@ create policy "feedbacks_delete_leader" on public.study_feedbacks
 -- New tables need explicit grants for the API role (RLS alone is not enough)
 grant select, insert, delete on public.study_feedbacks to authenticated;
 grant update (is_read) on public.study_feedbacks to authenticated;
+
+-- 스터디 삭제(리더)에 필요한 DELETE 권한. RLS 정책만으로는 부족하다.
+grant select, insert, update, delete on public.studies to authenticated;
+grant select, insert, delete on public.study_members to authenticated;
+grant select, insert, update, delete on public.completions to authenticated;
