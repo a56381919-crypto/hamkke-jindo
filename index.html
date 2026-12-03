@@ -374,12 +374,12 @@ function recSheet(s){
   <label>주차</label><select id="rec-w"><option value="">주차 선택 안 함</option>${(s.weeks||[]).map((w,i)=>`<option value="${i+1}"${wk===String(i+1)?' selected':''}>${i+1}주차 (${w.a}~${w.b}강)</option>`).join('')}</select>
   <label>제목 (선택)</label><input id="rec-t" maxlength="60" value="${esc(R.title||'')}" placeholder="예: 1주차 1~3강 읽기">
   <div style="text-align:center;margin:14px 0 6px">
-    ${R.state==='rec'?'<div class="sub"><span class="rdot"></span>녹음 중</div>':R.state==='paused'?'<div class="sub">⏸ 잠시 멈춤</div>':''}
+    ${R.state==='rec'?'<div class="sub"><span class="rdot"></span>녹음 중</div>':R.state==='paused'?'<div class="sub">⏸ 일시정지</div>':''}
     <div id="rec-timer" class="timer">${durTxt(R.sec)}</div>
-    <div class="sub">${R.state==='done'?'녹음이 끝났어요':R.state==='rec'?'그만 눌러야 녹음이 저장돼요':R.state==='paused'?'이어서 눌러 계속 녹음해요':'버튼을 누르면 바로 시작해요'}</div>
+    <div class="sub">${R.state==='done'?'녹음이 끝났어요':R.state==='rec'?'녹음 종료를 눌러야 저장됩니다':R.state==='paused'?'이어서 눌러 계속 녹음해요':'버튼을 누르면 바로 시작해요'}</div>
   </div>`;
-  if(R.state==='rec')h+=`<div class="row" style="gap:8px"><button class="ghost" data-a="rec-pause" style="flex:1">⏸ 잠시 멈춤</button><button class="warn" data-a="rec-stop" style="flex:1">■ 그만 녹음</button></div>`;
-  else if(R.state==='paused')h+=`<div class="row" style="gap:8px"><button data-a="rec-pause" style="flex:1">▶ 이어서 녹음</button><button class="warn" data-a="rec-stop" style="flex:1">■ 그만 녹음</button></div>`;
+  if(R.state==='rec')h+=`<div class="row" style="gap:8px"><button class="ghost" data-a="rec-pause" style="flex:1">⏸ 일시정지</button><button class="warn" data-a="rec-stop" style="flex:1">■ 녹음종료</button></div>`;
+  else if(R.state==='paused')h+=`<div class="row" style="gap:8px"><button data-a="rec-pause" style="flex:1">▶ 이어서 녹음</button><button class="warn" data-a="rec-stop" style="flex:1">■ 녹음종료</button></div>`;
   else if(R.state==='done'){
     if(R.url)h+=`<audio controls src="${R.url}" style="width:100%;margin:2px 0 10px"></audio>`;
     h+=`<div class="row" style="gap:8px"><button class="ghost" data-a="rec-reset">↺ 다시 녹음</button><button data-a="rec-submit" style="flex:1" ${R.busy?'disabled':''}>${R.busy?'올리는 중...':'제출하기'}</button></div>`;
@@ -391,7 +391,7 @@ function recSheet(s){
   if(R.err)h+=`<div class="err">${esc(R.err)}</div>`;
   if(state.rmsg)h+=`<div class="sub" style="margin-top:10px;background:var(--gl);border-radius:10px;padding:8px 10px;font-weight:700">${esc(state.rmsg)}</div>`;
   h+=`<div class="row" style="margin-top:12px"><button class="ghost" data-a="rec-close">닫기</button></div>`;
-  if(R.state==='rec'||R.state==='paused')h+=`<div class="sub" style="margin-top:6px">닫으면 지금 녹음은 저장되지 않아요.</div>`;
+  if(R.state==='rec'||R.state==='paused')h+=`<div class="sub" style="margin-top:6px">닫기 버튼을 누르면 녹음은 저장되지 않습니다</div>`;
   return h;
 }
 
@@ -695,7 +695,7 @@ document.addEventListener('click',async e=>{
     try{
       if(R.state==='rec'){R.acc+=Date.now()-R.anchor;R.mr.pause();R.state='paused'}
       else if(R.state==='paused'){R.anchor=Date.now();R.mr.resume();R.state='rec'}
-    }catch(e){R.err='잠시 멈춤을 하지 못했어요: '+(e.message||'')}
+    }catch(e){R.err='일시정지를 하지 못했어요: '+(e.message||'')}
     render();return;
   }
   if(a==='rec-stop'){
