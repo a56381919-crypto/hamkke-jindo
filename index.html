@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#fbf7ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1d261d" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <title>함께챌린지</title>
 <style>
 :root{color-scheme:light dark;--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#55604f;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
@@ -24,6 +27,11 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSys
 .wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom,0px))}
 @media(min-width:860px){.wrap{max-width:980px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.tabs{max-width:980px;margin:0 auto;left:0;right:0;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 8px}
+/* 앱 이름 자리에는 로고 이미지(캐릭터 + 이름)를 넣는다. 오른쪽 새로고침·팔레트·로그아웃 버튼과
+   아래 인사말 사이에서 375px 폭에도 넘치지 않도록 폭을 고정하고 비율은 그대로 둔다. */
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px;min-height:44px}
+.brandbar .brand{display:block;flex:0 1 auto;width:140px;height:auto;max-width:100%;min-width:0}
+@media(min-width:420px){.brandbar .brand{width:152px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
 .sub{color:var(--sub);font-size:14px;letter-spacing:0 !important;word-spacing:normal !important}
@@ -257,7 +265,7 @@ async function loadAll(){
 
 function renderAuth(){
   const isUp=state.authMode==='signup';
-  return`<div class="row sp"><h1>🌿 함께챌린지</h1></div>
+  return`<div class="brandbar"><img class="brand" src="/logo.png" alt="함께챌린지" width="298" height="84"></div>
   <div class="card">
     <h2>${isUp?'처음 오셨나요? 가입하기':'로그인'}</h2>
     <div class="sub">이메일이 없어도 영문 아이디(예: minjun1)만으로 가입할 수 있어요!</div>
@@ -674,7 +682,7 @@ function render(){
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
   const unread=s?fbUnread(s):0;
-  let h=`<div class="row sp"><h1>🌿 함께챌린지</h1><div class="row" style="margin-left:auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
+  let h=`<div class="brandbar"><img class="brand" src="/logo.png" alt="함께챌린지" width="298" height="84"><div class="row" style="margin-left:auto;flex:0 0 auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:2px 0 10px;text-align:right">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
     h+=`<div class="card"><p>아직 참여 중인 챌린지가 없어요.</p><div class="row"><button data-a="m-new">+ 새 챌린지 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
