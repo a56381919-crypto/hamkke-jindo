@@ -261,7 +261,7 @@ function status(s,lead){
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
   let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div><div class="sub" style="margin-bottom:8px">이름 옆 <b>💬 피드백</b> 버튼으로 칭찬과 응원을 보낼 수 있어요.</div>`:''}`;
   rows.forEach(r=>{
-    const sent=fbFor(s,r.uid),unread=sent.filter(f=>!f.is_read).length;
+    const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
     const btn=lead&&r.uid!==state.user.id?`<button class="ghost" data-a="fb-open" data-v="${r.uid}" style="min-height:36px;padding:5px 10px;font-size:13px;white-space:nowrap">💬 피드백</button>`:'';
     h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:nowrap">${btn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
