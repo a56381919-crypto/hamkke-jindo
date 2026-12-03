@@ -566,7 +566,7 @@ function photoCard(s){
       <div style="flex:1 1 auto;min-width:0">
         <div class="row sp" style="gap:6px;flex-wrap:nowrap"><b style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.week_num?p.week_num+'주차 · ':''}${mdT(p.created_at)}</b>${phBadge(p)}</div>
         ${p.caption?`<div class="sub" style="margin-top:2px;word-break:break-word">${esc(p.caption)}</div>`:''}
-        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:nowrap"><span class="sub">${p.storage_path?sizeTxt(p.file_size):'🗑️ 파일 비움'}</span><button class="ghost btn-s" data-a="ph-del" data-v="${p.id}" title="내 사진 삭제"${del?' hidden':''}>✕</button></div>
+        <div class="row sp" style="gap:8px;margin-top:4px;flex-wrap:nowrap"><span class="sub">${p.storage_path?sizeTxt(p.file_size):'🗑️ 파일 비움'}</span><button class="ghost btn-s" data-a="ph-del" data-v="${p.id}" title="내 사진 삭제"${del?' hidden':''}>✕</button></div>
         ${del?`<div class="row" style="gap:6px;margin-top:6px"><span class="sub" style="font-weight:700;color:var(--warn)">정말 삭제할까요?</span><button class="warn btn-s" data-a="ph-del" data-v="${p.id}" ${state.busy?'disabled':''}>${state.busy?'지우는 중...':'삭제'}</button><button class="ghost btn-s" data-a="ph-nodel">취소</button></div>`:''}
       </div></div></div>`;
   });
