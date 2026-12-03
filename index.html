@@ -368,7 +368,7 @@ function status(s,lead){
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
   const recPend=lead&&recOn(s)?mem.reduce((a,u)=>a+recFor(s,u).filter(x=>!x.is_checked).length,0):0;
   const phPend=lead&&phOn(s)?mem.reduce((a,u)=>a+photoFor(s,u).filter(x=>!x.is_checked&&x.storage_path).length,0):0;
-  let h=matrix(s,mem)+(lead?feats(s):'')+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 리더 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}${phPend?` · <b>📷 확인할 사진 ${phPend}장</b>`:''}</div>`:''}`;
+  let h=matrix(s,mem)+(lead?feats(s):'')+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px;word-break:keep-all">👑 리더 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}${phPend?` · <b>📷 확인할 사진 ${phPend}장</b>`:''}</div>`:''}`;
   rows.forEach(r=>{
     const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
     const btn=lead&&r.uid!==state.user.id?`<button class="ghost btn-s" data-a="fb-open" data-v="${r.uid}">💬 피드백</button>`:'';
