@@ -1,7 +1,7 @@
 {
-  "name": "함께스터디",
-  "short_name": "함께스터디",
-  "description": "아이들과 함께하는 스터디 진도 체크 앱",
+  "name": "함께챌린지",
+  "short_name": "함께챌린지",
+  "description": "아이들과 함께하는 챌린지 진도 체크 앱",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbf7ec",

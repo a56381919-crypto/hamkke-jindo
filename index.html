@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="함께스터디">
+<meta name="apple-mobile-web-app-title" content="함께챌린지">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta name="theme-color" content="#5b8c5a">
 <meta name="theme-color" content="#fbf7ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1d261d" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
-<title>함께스터디</title>
+<title>함께챌린지</title>
 <style>
 :root{color-scheme:light dark;--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#55604f;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}}
@@ -257,7 +257,7 @@ async function loadAll(){
 
 function renderAuth(){
   const isUp=state.authMode==='signup';
-  return`<div class="row sp"><h1>🌿 함께스터디</h1></div>
+  return`<div class="row sp"><h1>🌿 함께챌린지</h1></div>
   <div class="card">
     <h2>${isUp?'처음 오셨나요? 가입하기':'로그인'}</h2>
     <div class="sub">이메일이 없어도 영문 아이디(예: minjun1)만으로 가입할 수 있어요!</div>
@@ -279,7 +279,7 @@ function chk(s,i){
   if(i>0&&w.a!==s.weeks[i-1].b+1)m.push('앞 주차 강의와 이어지지 않아요');
   if(i===s.weeks.length-1){
     if(w.b!==s.total_lessons)m.push(`마지막 강이 전체 ${s.total_lessons}강과 달라요`);
-    if(w.e!==s.end_date)m.push('마지막 종료일이 스터디 종료일과 달라요');
+    if(w.e!==s.end_date)m.push('마지막 종료일이 챌린지 종료일과 달라요');
   }
   return m.length?`<div class="sub" style="color:var(--warn)">⚠ ${m.join(' · ')}</div>`:'';
 }
@@ -290,9 +290,9 @@ const fbCol=s=>localStorage.getItem(fbcKey(s))==='1';
 function fbBanner(s){
   const list=fbToMe(s);if(!list.length)return'';
   const un=list.filter(f=>!f.is_read).length,latest=list.slice(0,2),col=fbCol(s),f0=list[0];
-  let h=`<div class="card" style="${un&&!col?'background:var(--wl);border-color:var(--warn)':''}"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">💬 선생님 피드백${un?` <span class="badge" style="background:var(--warn);color:#fff">새 ${un}</span>`:''}</h2><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost btn-s" data-a="fb-col" data-v="${col?'0':'1'}" aria-expanded="${col?'false':'true'}">${col?'펼치기':'접기'}</button><button class="${un?'':'ghost'} btn-s" data-a="inbox">${list.length>2?'전체 보기':'열어 보기'}</button></span></div>`;
-  if(col)h+=`<div class="sub" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${mdT(f0.created_at)} · ${esc(nameOf(f0.sender_id))} 선생님 — ${esc(clip(f0.content,40))}</div>`;
-  else latest.forEach(f=>{h+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 선생님</span></div><div class="fb" style="margin-top:2px;${f.is_read?'':'font-weight:700'}${un?'':'color:var(--sub)'}">${esc(clip(f.content,90))}</div></div>`});
+  let h=`<div class="card" style="${un&&!col?'background:var(--wl);border-color:var(--warn)':''}"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">💬 리더님 피드백${un?` <span class="badge" style="background:var(--warn);color:#fff">새 ${un}</span>`:''}</h2><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost btn-s" data-a="fb-col" data-v="${col?'0':'1'}" aria-expanded="${col?'false':'true'}">${col?'펼치기':'접기'}</button><button class="${un?'':'ghost'} btn-s" data-a="inbox">${list.length>2?'전체 보기':'열어 보기'}</button></span></div>`;
+  if(col)h+=`<div class="sub" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${mdT(f0.created_at)} · ${esc(nameOf(f0.sender_id))} 리더님 — ${esc(clip(f0.content,40))}</div>`;
+  else latest.forEach(f=>{h+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 리더님</span></div><div class="fb" style="margin-top:2px;${f.is_read?'':'font-weight:700'}${un?'':'color:var(--sub)'}">${esc(clip(f.content,90))}</div></div>`});
   return h+'</div>';
 }
 
@@ -304,13 +304,13 @@ function recCard(s){
   h+=`<div style="margin-top:4px">`;
   mine.forEach(r=>{
     const url=state.recUrl[r.id],del=state.confirmDel===r.id;
-    const st=r.is_checked?`<span class="badge b-정상">✓ 선생님 확인</span>`:(r.cleared_at?`<span class="badge" style="background:var(--gl);color:var(--g)">기록만 남음</span>`:`<span class="badge b-지연">확인 대기</span>`);
+    const st=r.is_checked?`<span class="badge b-정상">✓ 리더님 확인</span>`:(r.cleared_at?`<span class="badge" style="background:var(--gl);color:var(--g)">기록만 남음</span>`:`<span class="badge b-지연">확인 대기</span>`);
     h+=`<div class="fi"><div class="row sp" style="gap:6px"><b style="min-width:0;word-break:keep-all">${r.week_num?r.week_num+'주차 · ':''}${esc(r.title||'읽기 녹음')}</b><span class="sub" style="white-space:nowrap">${mdT(r.created_at)}</span></div>
     <div class="row sp" style="gap:4px;margin-top:2px"><span class="sub" style="min-width:0;white-space:nowrap">${durTxt(r.duration_sec)} · ${sizeTxt(r.file_size)}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${st}<button class="ghost btn-s" data-a="rec-del" data-v="${r.id}" title="내 녹음 삭제"${del?' hidden':''}>✕</button></span></div>`;
     if(r.storage_path){
       if(url)h+=`<audio controls src="${esc(url)}" style="width:100%;height:38px;margin-top:6px"></audio>`;
       else h+=`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost btn-s" data-a="rec-play" data-v="${r.id}">▶ 들어 보기</button></div>`;
-    }else h+=`<div class="sub" style="margin-top:4px">🗑️ 선생님이 용량을 비웠어요. 제출·확인 기록은 남아 있어요.</div>`;
+    }else h+=`<div class="sub" style="margin-top:4px">🗑️ 리더님이 용량을 비웠어요. 제출·확인 기록은 남아 있어요.</div>`;
     if(del)h+=`<div class="row" style="gap:6px;margin-top:6px"><span class="sub" style="font-weight:700;color:var(--warn)">정말 삭제할까요?</span><button class="warn btn-s" data-a="rec-del" data-v="${r.id}">삭제</button><button class="ghost btn-s" data-a="rec-nodel">취소</button></div>`;
     h+=`</div>`;
   });
@@ -357,18 +357,18 @@ function feats(s){
     const on=k==='enable_photo'?phOn(s):recOn(s);
     return `<div class="row sp" style="gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1 1 auto;min-width:0"><b>${icon} ${label}</b></div><button class="${on?'':'ghost'} btn-s" data-a="tg" data-v="${k}" aria-pressed="${on?'true':'false'}" style="flex:0 0 auto;min-width:64px">${on?'켜짐':'꺼짐'}</button></div>`;
   };
-  return `<div class="card"><h2>⚙️ 스터디 기능 설정</h2><div class="sub" style="margin-bottom:2px">필요한 기능만 켜 두세요. 끄면 참여자 화면에서도 사라지지만, 이미 쌓인 기록은 그대로 남아요.</div>
+  return `<div class="card"><h2>⚙️ 챌린지 기능 설정</h2><div class="sub" style="margin-bottom:2px">필요한 기능만 켜 두세요. 끄면 참여자 화면에서도 사라지지만, 이미 쌓인 기록은 그대로 남아요.</div>
   ${row('enable_recording','🎙️','읽기 녹음')}
   ${row('enable_photo','📷','사진 인증')}</div>`;
 }
 
 function status(s,lead){
   const mem=state.members[s.id]||[];
-  if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 스터디원이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
+  if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 사람이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
   const recPend=lead&&recOn(s)?mem.reduce((a,u)=>a+recFor(s,u).filter(x=>!x.is_checked).length,0):0;
   const phPend=lead&&phOn(s)?mem.reduce((a,u)=>a+photoFor(s,u).filter(x=>!x.is_checked&&x.storage_path).length,0):0;
-  let h=matrix(s,mem)+(lead?feats(s):'')+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}${phPend?` · <b>📷 확인할 사진 ${phPend}장</b>`:''}</div>`:''}`;
+  let h=matrix(s,mem)+(lead?feats(s):'')+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 리더 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}${phPend?` · <b>📷 확인할 사진 ${phPend}장</b>`:''}</div>`:''}`;
   rows.forEach(r=>{
     const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
     const btn=lead&&r.uid!==state.user.id?`<button class="ghost btn-s" data-a="fb-open" data-v="${r.uid}">💬 피드백</button>`:'';
@@ -390,7 +390,7 @@ function status(s,lead){
 function skinUI(){
   const p=pf(),c0=p.c||'green',m0=p.m||'✓',t0=p.t||'auto',nm=nameOf(state.user.id);
   return`<h2>🎨 내 정보 & 화면 꾸미기</h2>
-  <label>내 이름 (스터디원들에게 보이는 이름)</label>
+  <label>내 이름 (챌린지 참여자에게 보이는 이름)</label>
   <div class="row"><input id="my-name" value="${esc(nm)}" placeholder="예: 엄마, 민준" style="flex:1"><button data-a="save-name">이름 저장</button></div>
   <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
   <div class="sub">아래 꾸미기는 내 화면에만 적용돼요. 다른 사람 화면은 그대로예요.</div>
@@ -533,7 +533,7 @@ async function phSubmit(s){
     const{data:su}=await sb.storage.from('study-photos').createSignedUrl(path,3600);
     if(su&&su.signedUrl)state.pUrl[path]=su.signedUrl;
     phCleanup();state.modal=null;state.merr='';
-    state.msg='📷 사진을 올렸어요. 선생님이 확인해 줄 거예요.';
+    state.msg='📷 사진을 올렸어요. 리더님이 확인해 줄 거예요.';
     render();
   }catch(e){
     if(state.ph!==P)return;
@@ -547,12 +547,12 @@ function phThumb(p,size){
   const url=p.storage_path?(state.pUrl[p.storage_path]||''):'';
   return `<button data-a="ph-view" data-v="${p.id}" style="width:${size}px;height:${size}px;padding:0;flex:0 0 auto;border-radius:10px;overflow:hidden;background:var(--gl);display:flex;align-items:center;justify-content:center;font-size:22px">${url?`<img src="${esc(url)}" alt="사진" style="width:100%;height:100%;object-fit:cover;display:block">`:'📷'}</button>`;
 }
-const phBadge=p=>p.is_checked?`<span class="badge b-정상">✓ 선생님 확인</span>`:(!p.storage_path?`<span class="badge" style="background:var(--gl);color:var(--g)">기록만 남음</span>`:`<span class="badge b-지연">확인 대기</span>`);
+const phBadge=p=>p.is_checked?`<span class="badge b-정상">✓ 리더님 확인</span>`:(!p.storage_path?`<span class="badge" style="background:var(--gl);color:var(--g)">기록만 남음</span>`:`<span class="badge b-지연">확인 대기</span>`);
 
 function photoCard(s){
   const mine=photoMine(s),pend=mine.filter(p=>!p.is_checked&&p.storage_path).length;
   let h=`<div class="card"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">📷 사진 인증</h2><button class="${pend?'':'ghost'} btn-s" data-a="ph-open">${mine.length?'사진 추가':'사진 올리기'}</button></div>`;
-  if(pend)h+=`<div class="sub" style="margin-top:4px"><b>선생님 확인을 기다리는 사진 ${pend}장</b></div>`;
+  if(pend)h+=`<div class="sub" style="margin-top:4px"><b>리더님 확인을 기다리는 사진 ${pend}장</b></div>`;
   if(!mine.length)return h+`<div class="sub" style="margin-top:6px">읽은 모습이나 학습장을 찍어 올려 인증해요.</div></div>`;
   const mineView=state.pview?mine.find(p=>p.id===state.pview):null;
   if(mineView){
@@ -618,17 +618,17 @@ function phsSheet(s,m){
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row dpair"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>
-    <div style="margin-top:10px"><b style="font-size:14px">쓰고 싶은 기능</b><div class="sub" style="margin-top:1px">나중에 「스터디 현황 > ⚙️ 스터디 기능 설정」에서 언제든 켜고 끌 수 있어요.</div>
+  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row dpair"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 리더 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>
+    <div style="margin-top:10px"><b style="font-size:14px">쓰고 싶은 기능</b><div class="sub" style="margin-top:1px">나중에 「챌린지 현황 > ⚙️ 챌린지 기능 설정」에서 언제든 켜고 끌 수 있어요.</div>
     <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:8px 0 0"><input type="checkbox" id="n-rec" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>🎙️ 읽기 녹음 기능 사용</span></label>
     <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:6px 0 0"><input type="checkbox" id="n-photo" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>📷 사진 인증 기능 사용</span></label></div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inv')b=`<h2>초대 링크 & 코드</h2><div class="sub">이 링크를 아이들에게 보내면 가입 후 바로 들어올 수 있어요. (초대 코드: <b>${esc(s.invite_code)}</b>)</div><input id="inv-url" readonly value="${location.origin}/?join=${esc(s.invite_code)}" style="margin-top:8px"><div class="row" style="margin-top:14px"><button data-a="copy">링크 복사</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inbox'){
     const list=fbToMe(s);
-    b=`<h2>💬 선생님 피드백</h2><div class="sub" style="margin-bottom:6px">${esc(s.name)}에서 받은 피드백 ${list.length}개</div>`;
+    b=`<h2>💬 리더님 피드백</h2><div class="sub" style="margin-bottom:6px">${esc(s.name)}에서 받은 피드백 ${list.length}개</div>`;
     if(!list.length)b+=`<div class="sub">아직 도착한 피드백이 없어요.</div>`;
-    list.forEach(f=>{b+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 선생님</span></div><div class="fb" style="margin-top:4px">${esc(f.content)}</div></div>`});
+    list.forEach(f=>{b+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 리더님</span></div><div class="fb" style="margin-top:4px">${esc(f.content)}</div></div>`});
     b+=`<div class="row" style="margin-top:14px"><button data-a="x">닫기</button></div>`;
   }
   else if(m.t==='fb'){
@@ -648,9 +648,9 @@ function modal(s){
   else if(m.t==='del'){
     if(!s)return'';
     const mem=state.members[s.id]||[],n=mem.length,tot=Object.keys(state.done[s.id]||{}).reduce((a,k)=>a+Object.keys(state.done[s.id][k]).length,0),fb=(state.feedbacks[s.id]||[]).length,phn=(state.photos[s.id]||[]).length;
-    b=`<h2>스터디를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 스터디가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 스터디 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div>${phn?`<div class="fi sub">📷 사진 인증 ${phn}장 (사진 파일 포함)</div>`:''}</div>
-    <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 스터디를 삭제합니다.</span></label>${err}
-    <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'스터디 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
+    b=`<h2>챌린지를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 챌린지가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 챌린지 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div>${phn?`<div class="fi sub">📷 사진 인증 ${phn}장 (사진 파일 포함)</div>`:''}</div>
+    <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 챌린지를 삭제합니다.</span></label>${err}
+    <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'챌린지 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
   }
   else if(m.t==='rec')b=recSheet(s);
   else if(m.t==='recs')b=recsSheet(s,m);
@@ -674,21 +674,21 @@ function render(){
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
   const unread=s?fbUnread(s):0;
-  let h=`<div class="row sp"><h1>🌿 함께스터디</h1><div class="row" style="margin-left:auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
+  let h=`<div class="row sp"><h1>🌿 함께챌린지</h1><div class="row" style="margin-left:auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:2px 0 10px;text-align:right">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
-    h+=`<div class="card"><p>아직 참여 중인 스터디가 없어요.</p><div class="row"><button data-a="m-new">+ 새 스터디 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
+    h+=`<div class="card"><p>아직 참여 중인 챌린지가 없어요.</p><div class="row"><button data-a="m-new">+ 새 챌린지 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
   }else{
     state.sid=s.id;localStorage.setItem('hj_sid',s.id);
     const lead=isL(s);
     if(!isPart&&state.tab==='home')state.tab='stat';
     h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 스터디</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
-    <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'스터디 매니저'}</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">스터디 삭제</button>`:''}</div>
+    <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 챌린지</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
+    <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'관리 리더'}</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">챌린지 삭제</button>`:''}</div>
     <div class="sub" style="margin-top:2px">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div></div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
-    const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
+    const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','챌린지 현황']]:[['plan','🗓','학습 계획'],['stat','👥','챌린지 현황']];
     h+=`<div class="tabs">${tabList.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
   }
   if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
@@ -830,7 +830,7 @@ async function recSubmit(s){
     if(!state.recs[s.id])state.recs[s.id]=[];
     state.recs[s.id].unshift(ins.data);
     recCleanup();state.rec=null;state.modal=null;state.merr='';
-    state.msg='🎙️ 녹음을 제출했어요. 선생님이 들어 보고 확인해 줄 거예요.';
+    state.msg='🎙️ 녹음을 제출했어요. 리더님이 들어 보고 확인해 줄 거예요.';
     render();
   }catch(e){
     R.busy=false;
@@ -1138,7 +1138,7 @@ document.addEventListener('click',async e=>{
       state.tab='stat';
     }
     state.sid=ns.id;localStorage.setItem('hj_sid',ns.id);state.modal=null;state.merr='';
-    state.msg='스터디가 만들어졌어요! 초대 링크로 아이들을 불러 보세요.';
+    state.msg='챌린지가 만들어졌어요! 초대 링크로 아이들을 불러 보세요.';
     await loadAll();return;
   }
 
@@ -1183,7 +1183,7 @@ document.addEventListener('click',async e=>{
     if(ppaths.length){try{await sb.storage.from('study-photos').remove(ppaths)}catch(e){}}
     const{data:gone,error}=await sb.from('studies').delete().eq('id',s.id).select('id');
     state.busy=false;
-    if(error||!gone||!gone.length){state.merr='삭제하지 못했어요: '+(error?error.message:'권한이 없어요. 스터디를 만든 사람만 삭제할 수 있어요.');render();return}
+    if(error||!gone||!gone.length){state.merr='삭제하지 못했어요: '+(error?error.message:'권한이 없어요. 챌린지를 만든 사람만 삭제할 수 있어요.');render();return}
     state.studies=state.studies.filter(x=>x.id!==s.id);
     delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];delete state.recs[s.id];delete state.photos[s.id];
     try{localStorage.removeItem(fbcKey(s))}catch(e){}
@@ -1191,7 +1191,7 @@ document.addEventListener('click',async e=>{
     state.sid=next?next.id:'';
     if(next)localStorage.setItem('hj_sid',next.id);else localStorage.removeItem('hj_sid');
     state.tab=next?(state.tab==='home'&&!(state.members[next.id]||[]).includes(state.user.id)?'stat':state.tab):'home';
-    state.modal=null;state.merr='';state.msg='스터디가 삭제되었어요.';render();return;
+    state.modal=null;state.merr='';state.msg='챌린지가 삭제되었어요.';render();return;
   }
   if(a==='pdel'){
     if(!isL(s)||s.weeks.length<2)return;
