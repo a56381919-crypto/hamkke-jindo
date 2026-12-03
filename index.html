@@ -474,8 +474,8 @@ function render(){
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
   const unread=s?fbUnread(s):0;
-  let h=`<div class="row sp"><h1>🌿 함께스터디</h1><div class="row"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
-  h+=`<div class="sub" style="margin:-4px 0 10px">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
+  let h=`<div class="row sp"><h1>🌿 함께스터디</h1><div class="row" style="margin-left:auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
+  h+=`<div class="sub" style="margin:2px 0 10px;text-align:right">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
     h+=`<div class="card"><p>아직 참여 중인 스터디가 없어요.</p><div class="row"><button data-a="m-new">+ 새 스터디 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
   }else{
@@ -484,9 +484,8 @@ function render(){
     if(!isPart&&state.tab==='home')state.tab='stat';
     h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 스터디</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
-    <div class="card"><div class="row sp"><h2 style="margin:0">${esc(s.name)}</h2>${lead?`<span class="badge b-리더">${isPart?'리더':'스터디 매니저'}</span>`:''}</div>
-    <div class="sub">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div>
-    ${lead?`<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="ghost btn-s" data-a="m-del">스터디 삭제</button></div>`:''}</div>`;
+    <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'스터디 매니저'}</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">스터디 삭제</button>`:''}</div>
+    <div class="sub" style="margin-top:2px">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div></div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
     const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
