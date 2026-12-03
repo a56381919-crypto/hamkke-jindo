@@ -39,6 +39,11 @@ select,input,textarea{width:100%;min-width:0;max-width:100%;padding:10px;border:
 input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:9px 10px;text-align:center}
 input[type=date]::-webkit-date-and-time-value{text-align:center}
 @media(max-width:399px){input[type=date]{padding:9px 8px}}
+/* iOS Safari는 <input type=date> 내부(shadow DOM)에 약 175px의 최소 폭을 강제해 min-width:0·width:100%로도
+   나란히 둔 시작일·종료일이 가운데에서 겹치고 카드 오른쪽으로 넘쳤다. 좁은 화면에서는 날짜 짝을 위아래로
+   쌓아 각 칸이 카드 폭 전체를 쓰게 한다. (시작 강/끝 강 같은 숫자 칸은 나란히 있어도 넓이가 넉넉하다) */
+@media(max-width:480px){.dpair{flex-direction:column;align-items:stretch}.dpair>div{width:100%;flex:1 1 auto}}
+.dpair>div{min-width:0}
 label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .bar{height:14px;background:var(--gl);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
@@ -59,6 +64,11 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 /* 갤럭시/삼성 인터넷이 글자 사이를 임의로 벌리지 않도록 날짜·보조글은 간격을 고정 */
 .date{display:inline-block;white-space:nowrap;letter-spacing:0 !important;word-spacing:0 !important;font-variant-numeric:tabular-nums}
 .btn-s{min-height:30px;padding:3px 9px;font-size:12px;font-weight:600;border-radius:9px;line-height:1.25;white-space:nowrap}
+.rdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#d24b4b;margin-right:6px;vertical-align:0;animation:rp 1.1s infinite}
+@keyframes rp{0%,100%{opacity:1}50%{opacity:.2}}
+.timer{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:0}
+.rtip{background:var(--gl);border-radius:10px;padding:8px 10px;margin-top:12px}
+audio{max-width:100%;min-width:0}
 </style>
 </head>
 <body>
@@ -86,6 +96,12 @@ let state={
   members:{},
   done:{},
   feedbacks:{},
+  recs:{},
+  rec:null,
+  recUrl:{},
+  confirmDel:'',
+  confirmClear:'',
+  rmsg:'',
   authMode:'login',
   authErr:'',
   tab:'home',
@@ -138,6 +154,13 @@ const fbFor=(s,uid)=>fbAll(s).filter(f=>f.recipient_id===uid);
 const fbToMe=s=>fbAll(s).filter(f=>f.recipient_id===state.user.id);
 const fbUnread=s=>fbToMe(s).filter(f=>!f.is_read).length;
 
+const recAll=s=>(state.recs[s.id]||[]);
+const recFor=(s,uid)=>recAll(s).filter(r=>r.user_id===uid);
+const recMine=s=>recFor(s,state.user.id);
+const recId=id=>Object.values(state.recs).reduce((a,l)=>a.concat(l),[]).find(r=>r.id===id);
+const durTxt=v=>{v=Math.max(0,Math.round(v||0));const h=Math.floor(v/3600),m=Math.floor(v%3600/60),x=v%60;return(h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+const sizeTxt=b=>{b=+b||0;if(!b)return'0KB';if(b>=1048576)return(b/1048576).toFixed(1)+'MB';return Math.max(1,Math.round(b/1024))+'KB'};
+
 function normEmail(raw){
   const v=raw.trim().toLowerCase();
   if(!v)return'';
@@ -170,12 +193,18 @@ async function loadAll(){
     const ids=state.studies.map(s=>s.id);
     state.members={};state.done={};state.profiles={[state.user.id]:state.profile};
     if(ids.length){
-      const[{data:mems},{data:comps},{data:fbs}]=await Promise.all([
+      const[{data:mems},{data:comps},{data:fbs},{data:recs}]=await Promise.all([
         sb.from('study_members').select('*').in('study_id',ids),
         sb.from('completions').select('*').in('study_id',ids),
-        sb.from('study_feedbacks').select('*').in('study_id',ids).order('created_at',{ascending:false})
+        sb.from('study_feedbacks').select('*').in('study_id',ids).order('created_at',{ascending:false}),
+        sb.from('study_recordings').select('*').in('study_id',ids).order('created_at',{ascending:false})
       ]);
       state.feedbacks={};
+      state.recs={};
+      (recs||[]).forEach(r=>{
+        if(!state.recs[r.study_id])state.recs[r.study_id]=[];
+        state.recs[r.study_id].push(r);
+      });
       const uids=new Set([state.user.id]);
       (mems||[]).forEach(m=>{
         if(!state.members[m.study_id])state.members[m.study_id]=[];
@@ -242,10 +271,32 @@ function fbBanner(s){
   return h+'</div>';
 }
 
+function recCard(s){
+  const mine=recMine(s),pend=mine.filter(r=>!r.is_checked).length;
+  let h=`<div class="card"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">🎙️ 읽기 녹음</h2><button class="${pend?'':'ghost'} btn-s" data-a="rec-open">${mine.length?'녹음 추가':'녹음하기'}</button></div>
+  <div class="sub" style="margin-top:4px">읽은 소리를 녹음해 제출하면 선생님이 들어 보고 확인해 줘요.${pend?` · <b>확인 기다리는 녹음 ${pend}개</b>`:''}</div>`;
+  if(!mine.length)return h+`</div>`;
+  h+=`<div style="margin-top:4px">`;
+  mine.forEach(r=>{
+    const url=state.recUrl[r.id],del=state.confirmDel===r.id;
+    const st=r.is_checked?`<span class="badge b-정상">✓ 선생님 확인</span>`:(r.cleared_at?`<span class="badge" style="background:var(--gl);color:var(--g)">기록만 남음</span>`:`<span class="badge b-지연">확인 대기</span>`);
+    h+=`<div class="fi"><div class="row sp" style="gap:6px"><b style="min-width:0;word-break:keep-all">${r.week_num?r.week_num+'주차 · ':''}${esc(r.title||'읽기 녹음')}</b><span class="sub" style="white-space:nowrap">${mdT(r.created_at)}</span></div>
+    <div class="row sp" style="gap:4px;margin-top:2px"><span class="sub" style="min-width:0;white-space:nowrap">${durTxt(r.duration_sec)} · ${sizeTxt(r.file_size)}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${st}<button class="${del?'warn':'ghost'} btn-s" data-a="rec-del" data-v="${r.id}" title="내 녹음 삭제">${del?'삭제?':'✕'}</button></span></div>`;
+    if(r.storage_path){
+      if(url)h+=`<audio controls src="${esc(url)}" style="width:100%;height:38px;margin-top:6px"></audio>`;
+      else h+=`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost btn-s" data-a="rec-play" data-v="${r.id}">▶ 들어 보기</button><span class="sub">선생님도 같은 녹음을 들어요</span></div>`;
+    }else h+=`<div class="sub" style="margin-top:4px">🗑️ 선생님이 용량을 비웠어요. 제출·확인 기록은 남아 있어요.</div>`;
+    if(del)h+=`<div class="row" style="gap:6px;margin-top:6px"><button class="warn btn-s" data-a="rec-del" data-v="${r.id}">정말 삭제할까요?</button><button class="ghost btn-s" data-a="rec-nodel">취소</button></div>`;
+    h+=`</div>`;
+  });
+  return h+`</div></div>`;
+}
+
 function home(s){
   const uid=state.user.id,st=stat(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
   ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${s.total_lessons}강 완료${st.w>=0?` · 이번 주 목표 ${s.weeks[st.w].a}~${s.weeks[st.w].b}강`:' · 아직 시작 전이에요'}</div></div>
+  ${recCard(s)}
   <div class="sub" style="margin:0 4px 8px">강의 번호를 눌러 완료하고 소감을 남겨요. (초록 테두리 = 이번 주 목표)</div><div class="cols">`;
   (s.weeks||[]).forEach((w,i)=>{
     const[a,b]=wr(s,i);let c='';
@@ -259,9 +310,9 @@ function plan(s,lead){
   const f=(v,i,k,t)=>`<input type="${t}" value="${v}" data-a="wf" data-f="${k}" data-v="${i}">`;
   let h=`<div class="card"><h2>학습 계획</h2><div class="sub">${lead?'리더만 바꿀 수 있어요. 바꾸면 바로 저장되고, 참여자의 완료 기록은 그대로 남아요.':'리더가 정한 계획이에요. (보기만 가능)'}</div></div>`;
   if(!lead)return h+`<div class="card">`+(s.weeks||[]).map((w,i)=>`<div class="fi"><b>${i+1}주차</b> ${md(w.s)}~${md(w.e)} · <b>${w.a}~${w.b}강</b></div>`).join('')+`</div>`;
-  h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 강의 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div><div class="sub" style="margin-top:6px">기간과 강의 수에 맞춰 주차를 새로 나눠요.</div></div>
+  h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 강의 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div><div class="sub" style="margin-top:6px">기간과 강의 수에 맞춰 주차를 새로 나눠요.</div></div>
   <div class="card"><h2>일정 한꺼번에 밀기</h2><div class="sub">일정이 바뀌었을 때 쓰세요. 날짜만 움직이고 강의 범위는 그대로예요.</div><label>이 주차부터 끝까지</label><select id="shw">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
-  s.weeks.forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row"><div style="flex:1"><label>시작일</label>${f(w.s,i,'s','date')}</div><div style="flex:1"><label>종료일</label>${f(w.e,i,'e','date')}</div></div><div class="row"><div style="flex:1"><label>시작 강</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 강</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i)}</div>`});
+  s.weeks.forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row dpair"><div style="flex:1"><label>시작일</label>${f(w.s,i,'s','date')}</div><div style="flex:1"><label>종료일</label>${f(w.e,i,'e','date')}</div></div><div class="row"><div style="flex:1"><label>시작 강</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 강</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i)}</div>`});
   return h+`<button data-a="padd">+ 주차 추가</button>`;
 }
 
@@ -279,11 +330,14 @@ function status(s,lead){
   const mem=state.members[s.id]||[];
   if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 스터디원이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
-  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div>`:''}`;
+  const recPend=lead?mem.reduce((a,u)=>a+recFor(s,u).filter(x=>!x.is_checked).length,0):0;
+  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}</div>`:''}`;
   rows.forEach(r=>{
     const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
     const btn=lead&&r.uid!==state.user.id?`<button class="ghost btn-s" data-a="fb-open" data-v="${r.uid}">💬 피드백</button>`:'';
-    h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:nowrap">${btn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
+    const rl=lead?recFor(s,r.uid):[],rpend=rl.filter(x=>!x.is_checked).length;
+    const rbtn=lead&&r.uid!==state.user.id?`<button class="${rpend?'':'ghost'} btn-s" data-a="recs" data-v="${r.uid}" title="읽기 녹음 ${rl.length}개 · 확인 안 함 ${rpend}개">🎙️ ${rpend||rl.length}</button>`:'';
+    h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:nowrap">${btn}${rbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
@@ -308,10 +362,69 @@ function skinUI(){
   <div class="row"><button data-a="x">완료</button><button class="warn" data-a="prst">처음 모양으로</button></div>`;
 }
 
+function recNew(s){
+  recCleanup();
+  state.rec={state:'idle',sec:0,acc:0,anchor:0,blob:null,url:null,file:null,fileDur:0,mime:'',chunks:[],week:s?Math.max(1,(curWeek(s)||0)+1):null,title:'',err:'',busy:false,mr:null,stream:null,tick:null,dead:false};
+  return state.rec;
+}
+
+function recSheet(s){
+  const R=state.rec||recNew(s),wk=R.week==null?'':String(R.week);
+  let h=`<h2>🎙️ 읽기 녹음</h2><div class="sub">${R.state==='done'?'녹음이 끝났어요. 들어 보고 괜찮으면 제출하세요.':'책을 소리 내어 읽고 녹음해 제출해요.'}</div>
+  <label>주차</label><select id="rec-w"><option value="">주차 선택 안 함</option>${(s.weeks||[]).map((w,i)=>`<option value="${i+1}"${wk===String(i+1)?' selected':''}>${i+1}주차 (${w.a}~${w.b}강)</option>`).join('')}</select>
+  <label>제목 (선택)</label><input id="rec-t" maxlength="60" value="${esc(R.title||'')}" placeholder="예: 1주차 1~3강 읽기">
+  <div style="text-align:center;margin:14px 0 6px">
+    ${R.state==='rec'?'<div class="sub"><span class="rdot"></span>녹음 중</div>':R.state==='paused'?'<div class="sub">⏸ 잠시 멈춤</div>':''}
+    <div id="rec-timer" class="timer">${durTxt(R.sec)}</div>
+    <div class="sub">${R.state==='done'?'녹음이 끝났어요':R.state==='rec'?'그만 눌러야 녹음이 저장돼요':R.state==='paused'?'이어서 눌러 계속 녹음해요':'버튼을 누르면 바로 시작해요'}</div>
+  </div>`;
+  if(R.state==='rec')h+=`<div class="row" style="gap:8px"><button class="ghost" data-a="rec-pause" style="flex:1">⏸ 잠시 멈춤</button><button class="warn" data-a="rec-stop" style="flex:1">■ 그만 녹음</button></div>`;
+  else if(R.state==='paused')h+=`<div class="row" style="gap:8px"><button data-a="rec-pause" style="flex:1">▶ 이어서 녹음</button><button class="warn" data-a="rec-stop" style="flex:1">■ 그만 녹음</button></div>`;
+  else if(R.state==='done'){
+    if(R.url)h+=`<audio controls src="${R.url}" style="width:100%;margin:2px 0 10px"></audio>`;
+    h+=`<div class="row" style="gap:8px"><button class="ghost" data-a="rec-reset">↺ 다시 녹음</button><button data-a="rec-submit" style="flex:1" ${R.busy?'disabled':''}>${R.busy?'올리는 중...':'제출하기'}</button></div>`;
+  }else{
+    h+=`<button data-a="rec-start" style="width:100%">● 녹음 시작</button>`;
+    h+=`<hr style="border:0;border-top:1px solid var(--line);margin:14px 0 8px"><label>파일로 올리기</label><input type="file" id="rec-file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.webm"><div class="sub" style="margin-top:4px">폰 기본 '음성 메모'로 30~50분 녹음한 파일도 그대로 올릴 수 있어요. (48MB까지)</div>`;
+    if(R.file)h+=`<div class="row sp" style="margin-top:8px;gap:6px"><span class="sub" style="min-width:0;word-break:break-all">📎 ${esc(R.file.name)} · ${sizeTxt(R.file.size)}${R.fileDur?' · '+durTxt(R.fileDur):''}</span></div><div class="row" style="gap:8px;margin-top:8px"><button class="ghost" data-a="rec-reset">취소</button><button data-a="rec-submit" style="flex:1" ${R.busy?'disabled':''}>${R.busy?'올리는 중...':'제출하기'}</button></div>`;
+  }
+  if(R.err)h+=`<div class="err">${esc(R.err)}</div>`;
+  if(state.rmsg)h+=`<div class="sub" style="margin-top:10px;background:var(--gl);border-radius:10px;padding:8px 10px;font-weight:700">${esc(state.rmsg)}</div>`;
+  h+=`<div class="sub rtip">💡 30~50분 긴 녹음은 화면이 꺼지지 않게 두거나, 폰 기본 음성 메모로 녹음해 아래에서 파일로 올리셔도 돼요.</div>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="ghost" data-a="rec-close">닫기</button></div>`;
+  if(R.state==='rec'||R.state==='paused')h+=`<div class="sub" style="margin-top:6px">닫으면 지금 녹음은 저장되지 않아요.</div>`;
+  return h;
+}
+
+function recsSheet(s,m){
+  const uid=m.uid,nm=nameOf(uid),list=recFor(s,uid),pend=list.filter(r=>!r.is_checked).length;
+  const used=list.reduce((a,r)=>a+(r.storage_path?(+r.file_size||0):0),0),freed=list.filter(r=>r.cleared_at).length;
+  let h=`<h2>🎙️ ${esc(nm)} 녹음</h2><div class="sub">전체 ${list.length}개 · 확인 안 함 ${pend}개 · 지금 쓰는 용량 ${sizeTxt(used)}${freed?` · 비운 파일 ${freed}개`:''}</div>`;
+  if(state.merr)h+=`<div class="err">${esc(state.merr)}</div>`;
+  if(state.rmsg)h+=`<div class="sub" style="margin-top:8px;background:var(--gl);border-radius:10px;padding:8px 10px;font-weight:700">${esc(state.rmsg)}</div>`;
+  if(!list.length)h+=`<div class="sub" style="margin-top:10px">아직 올린 녹음이 없어요.</div>`;
+  list.forEach(r=>{
+    const url=state.recUrl[r.id],has=!!r.storage_path,del=state.confirmDel===r.id,clr=state.confirmClear===r.id;
+    h+=`<div class="fi"><div class="row sp" style="gap:6px"><b style="min-width:0;word-break:keep-all">${r.week_num?r.week_num+'주차 · ':''}${esc(r.title||'읽기 녹음')}</b><span class="sub" style="white-space:nowrap">${mdT(r.created_at)} · ${durTxt(r.duration_sec)}</span></div>`;
+    h+=`<div class="row sp" style="gap:6px;margin-top:2px"><span class="sub">${r.is_checked?'✓ 확인 완료':'확인 전'}</span><span class="sub">${has?sizeTxt(r.file_size)+' 사용 중':'🗑️ 파일 비움 (0KB)'}</span></div>`;
+    if(has)h+=url?`<audio controls src="${esc(url)}" style="width:100%;height:38px;margin-top:6px"></audio>`:`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost btn-s" data-a="rec-play" data-v="${r.id}">▶ 듣기</button></div>`;
+    h+=`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">`;
+    if(!r.is_checked)h+=`<button class="ghost btn-s" data-a="rec-check" data-v="${r.id}">✓ 확인 완료</button>`;
+    if(has)h+=`<button class="ghost btn-s" data-a="rec-clear" data-v="${r.id}">🗑️ 확인 후 파일 비우기</button>`;
+    h+=`<button class="ghost btn-s" data-a="rec-del" data-v="${r.id}">${del?'정말 지울까요?':'기록 삭제'}</button></div>`;
+    if(clr&&has)h+=`<div class="sub" style="margin-top:6px;color:var(--warn);font-weight:700">파일을 비우면 다시 들을 수 없어요. '제출·확인 완료' 기록은 남고 용량은 0이 돼요.</div><div class="row" style="gap:6px;margin-top:6px"><button class="warn btn-s" data-a="rec-clear" data-v="${r.id}" ${state.busy?'disabled':''}>${state.busy?'비우는 중...':'정말 비울까요?'}</button><button class="ghost btn-s" data-a="rec-noclear">취소</button></div>`;
+    if(del)h+=`<div class="row" style="gap:6px;margin-top:6px"><button class="warn btn-s" data-a="rec-del" data-v="${r.id}" ${state.busy?'disabled':''}>${state.busy?'지우는 중...':'정말 삭제할까요?'}</button><button class="ghost btn-s" data-a="rec-nodel">취소</button></div>`;
+    h+=`</div>`;
+  });
+  h+=`<div class="sub rtip">✓ 확인 완료는 아이에게 보이고, 기록은 남아요. 파일을 비우면 저장 공간만 100% 돌려받고 제출·확인 기록은 그대로 남아요.</div>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="ghost" data-a="x">닫기</button></div>`;
+  return h;
+}
+
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
+  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row dpair"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inv')b=`<h2>초대 링크 & 코드</h2><div class="sub">이 링크를 아이들에게 보내면 가입 후 바로 들어올 수 있어요. (초대 코드: <b>${esc(s.invite_code)}</b>)</div><input id="inv-url" readonly value="${location.origin}/?join=${esc(s.invite_code)}" style="margin-top:8px"><div class="row" style="margin-top:14px"><button data-a="copy">링크 복사</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inbox'){
@@ -342,6 +455,8 @@ function modal(s){
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 스터디를 삭제합니다.</span></label>${err}
     <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'스터디 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
   }
+  else if(m.t==='rec')b=recSheet(s);
+  else if(m.t==='recs')b=recsSheet(s,m);
   else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 강의 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
   else if(m.t==='skin')b=skinUI();
   else if(m.t==='les'){
@@ -396,6 +511,141 @@ async function savePrefs(nextPrefs){
   await sb.from('profiles').update({prefs:nextPrefs}).eq('id',state.user.id);
 }
 
+/* ---------- 읽기 녹음 ---------- */
+let wl=null;
+async function wakeOn(){try{if(navigator.wakeLock&&navigator.wakeLock.request&&!wl)wl=await navigator.wakeLock.request('screen')}catch(e){wl=null}}
+function wakeOff(){try{if(wl){wl.release();wl=null}}catch(e){wl=null}}
+document.addEventListener('visibilitychange',()=>{const R=state.rec;if(R&&R.state==='rec'&&!wl&&!document.hidden)wakeOn()});
+
+function recCleanup(){
+  const R=state.rec;if(!R)return;
+  R.dead=true;
+  try{if(R.tick)clearInterval(R.tick)}catch(e){}
+  try{if(R.mr&&R.mr.state!=='inactive')R.mr.stop()}catch(e){}
+  try{if(R.stream)R.stream.getTracks().forEach(x=>x.stop())}catch(e){}
+  try{if(R.url)URL.revokeObjectURL(R.url)}catch(e){}
+  wakeOff();
+  R.tick=null;R.mr=null;R.stream=null;R.url=null;
+}
+
+const REC_MIMES=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/ogg'];
+
+function micErr(e){
+  const n=(e&&e.name)||'';
+  if(n==='NotAllowedError'||n==='SecurityError')return'마이크 사용을 허용해 주세요. 아이폰은 설정 > Safari > 마이크에서 켤 수 있어요.';
+  if(n==='NotFoundError'||n==='OverconstrainedError')return'마이크를 찾지 못했어요. 아래에서 파일로 올려 주세요.';
+  return'녹음을 시작하지 못했어요: '+((e&&e.message)||n||'알 수 없는 오류')+' · 아래에서 파일로 올려도 돼요.';
+}
+
+async function recStart(){
+  const R=state.rec;if(!R||R.state==='rec'||R.state==='paused'||R.busy)return;
+  R.err='';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
+    R.err='이 브라우저는 바로 녹음이 안 돼요. 아래에서 파일로 올려 주세요.';render();return;
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    let mime='';
+    for(const m of REC_MIMES){try{if(MediaRecorder.isTypeSupported(m)){mime=m;break}}catch(e){}}
+    let mr;
+    try{mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}
+    catch(e){mr=new MediaRecorder(stream)}
+    R.chunks=[];R.mime=(mr.mimeType||mime||'audio/mp4').split(';')[0];
+    mr.ondataavailable=e=>{if(e.data&&e.data.size)R.chunks.push(e.data)};
+    mr.onstop=()=>{
+      if(R.dead)return;
+      try{if(R.stream)R.stream.getTracks().forEach(x=>x.stop())}catch(e){}
+      if(R.state==='rec')R.acc+=Date.now()-R.anchor;
+      R.sec=Math.round(R.acc/1000);
+      R.blob=new Blob(R.chunks,{type:R.mime||'audio/mp4'});
+      try{if(R.url)URL.revokeObjectURL(R.url)}catch(e){}
+      R.url=URL.createObjectURL(R.blob);
+      R.file=null;R.state='done';wakeOff();render();
+    };
+    R.mr=mr;R.stream=stream;R.acc=0;R.anchor=Date.now();R.state='rec';R.sec=0;
+    mr.start(1000);
+    wakeOn();
+    render();
+    if(R.tick)clearInterval(R.tick);
+    R.tick=setInterval(()=>{
+      if(!R||R.state!=='rec')return;
+      R.sec=Math.floor((R.acc+Date.now()-R.anchor)/1000);
+      const el=document.getElementById('rec-timer');if(el)el.textContent=durTxt(R.sec);
+    },500);
+  }catch(e){R.err=micErr(e);render()}
+}
+
+function recStopNow(){
+  const R=state.rec;if(!R||!R.mr||R.mr.state==='inactive')return;
+  try{if(R.tick)clearInterval(R.tick)}catch(e){}
+  R.tick=null;
+  try{R.mr.stop()}catch(e){R.err='녹음을 멈추지 못했어요: '+(e.message||'')+' · 다시 시도해 주세요.';render()}
+}
+
+function recExt(type,name){
+  if(name&&/\.[a-z0-9]{2,5}$/i.test(name))return name.split('.').pop().toLowerCase();
+  const t=type||'';
+  if(/mp4|m4a|aac/.test(t))return'm4a';
+  if(/webm/.test(t))return'webm';
+  if(/ogg|opus/.test(t))return'ogg';
+  if(/mpeg|mp3/.test(t))return'mp3';
+  if(/wav/.test(t))return'wav';
+  return'm4a';
+}
+function recMime(ext,type){
+  if(type&&type!=='application/octet-stream')return type.split(';')[0];
+  return({m4a:'audio/mp4',mp4:'audio/mp4',aac:'audio/aac',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',opus:'audio/ogg',webm:'audio/webm',amr:'audio/amr','3gp':'audio/3gpp'})[ext]||'application/octet-stream';
+}
+function readDur(file){
+  return new Promise(res=>{
+    let done=false,url='';
+    const fin=v=>{if(done)return;done=true;try{URL.revokeObjectURL(url)}catch(e){};res(Math.round(v||0))};
+    try{
+      const a=document.createElement('audio');a.preload='metadata';url=URL.createObjectURL(file);
+      a.onloadedmetadata=()=>fin(isFinite(a.duration)?a.duration:0);
+      a.onerror=()=>fin(0);
+      a.src=url;
+      setTimeout(()=>fin(isFinite(a.duration)?a.duration:0),4000);
+    }catch(e){fin(0)}
+  });
+}
+
+async function recSubmit(s){
+  const R=state.rec;if(!R||R.busy)return;
+  R.err='';
+  const isBlob=!!(R.blob&&R.state==='done');
+  const src=isBlob?R.blob:R.file;
+  if(!src){R.err='먼저 녹음하거나 파일을 골라 주세요.';render();return}
+  const size=src.size||0;
+  if(size>48*1024*1024){R.err='48MB가 넘어서 올릴 수 없어요. 녹음을 조금 나눠 올려 주세요.';render();return}
+  const ext=isBlob?recExt(R.mime,''):recExt(src.type,src.name);
+  const type=isBlob?recMime(ext,R.mime):recMime(ext,src.type);
+  const dur=isBlob?R.sec:(R.fileDur||0);
+  R.busy=true;render();
+  const path=`${s.id}/${state.user.id}/${Date.now()}.${ext}`;
+  try{
+    const up=await sb.storage.from('study-recordings').upload(path,src,{contentType:type,upsert:false});
+    if(up.error)throw up.error;
+    const row={study_id:s.id,user_id:state.user.id,week_num:R.week||null,title:(R.title||'').trim(),storage_path:path,duration_sec:Math.max(0,Math.round(dur||0)),file_size:size};
+    const ins=await sb.from('study_recordings').insert(row).select().single();
+    if(ins.error){await sb.storage.from('study-recordings').remove([path]);throw ins.error}
+    if(!state.recs[s.id])state.recs[s.id]=[];
+    state.recs[s.id].unshift(ins.data);
+    recCleanup();state.rec=null;state.modal=null;state.merr='';
+    state.msg='🎙️ 녹음을 제출했어요. 선생님이 들어 보고 확인해 줄 거예요.';
+    render();
+  }catch(e){
+    R.busy=false;
+    R.err='올리지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
+    render();
+  }
+}
+
+function closeModal(){
+  if(state.modal&&state.modal.t==='rec'){recCleanup();state.rec=null}
+  state.modal=null;state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';render();
+}
+
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t)return;
   const a=t.dataset.a,v=t.dataset.v,s=cur();
@@ -430,8 +680,93 @@ document.addEventListener('click',async e=>{
   if(a==='logout'){await sb.auth.signOut();state.user=null;state.studies=[];render();return}
   if(a==='refresh'){await loadAll();return}
 
-  if(a==='bg'){if(e.target!==t)return;state.modal=null;state.merr='';render();return}
-  if(a==='x'){state.modal=null;state.merr='';render();return}
+  if(a==='rec-open'){
+    if(!s)return;
+    state.modal={t:'rec'};state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';
+    recNew(s);render();return;
+  }
+  if(a==='rec-start'){
+    if(!s)return;const R=state.rec;if(!R)return;
+    R.week=$('rec-w')&&$('rec-w').value?+$('rec-w').value:null;
+    R.title=$('rec-t')?$('rec-t').value.trim():'';
+    await recStart();return;
+  }
+  if(a==='rec-pause'){
+    const R=state.rec;if(!R||!R.mr)return;
+    try{
+      if(R.state==='rec'){R.acc+=Date.now()-R.anchor;R.mr.pause();R.state='paused'}
+      else if(R.state==='paused'){R.anchor=Date.now();R.mr.resume();R.state='rec'}
+    }catch(e){R.err='잠시 멈춤을 하지 못했어요: '+(e.message||'')}
+    render();return;
+  }
+  if(a==='rec-stop'){
+    const R=state.rec;if(!R)return;
+    R.week=$('rec-w')&&$('rec-w').value?+$('rec-w').value:null;
+    R.title=$('rec-t')?$('rec-t').value.trim():'';
+    recStopNow();return;
+  }
+  if(a==='rec-reset'){
+    if(!s)return;
+    const R=state.rec||{},wk=R.week,ti=R.title;
+    recNew(s);state.rec.week=wk;state.rec.title=ti;render();return;
+  }
+  if(a==='rec-submit'){if(!s)return;await recSubmit(s);return}
+  if(a==='rec-close'){closeModal();return}
+  if(a==='recs'){
+    if(!isL(s))return;
+    state.modal={t:'recs',uid:v};state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';render();return;
+  }
+  if(a==='rec-play'){
+    const r=recId(v);if(!r||!r.storage_path)return;
+    t.disabled=true;t.textContent='불러오는 중...';
+    const{data,error}=await sb.storage.from('study-recordings').createSignedUrl(r.storage_path,3600);
+    if(error){t.disabled=false;t.textContent='▶ 듣기';state.merr='녹음을 열지 못했어요: '+error.message;render();return}
+    state.recUrl[r.id]=data.signedUrl;render();return;
+  }
+  if(a==='rec-check'){
+    if(!isL(s))return;const r=recId(v);if(!r)return;
+    const{data,error}=await sb.from('study_recordings').update({is_checked:true}).eq('id',v).select().single();
+    if(error){state.merr='확인 표시를 저장하지 못했어요: '+error.message;render();return}
+    Object.assign(r,data);state.merr='';state.rmsg='✓ 확인 완료로 표시했어요.';render();return;
+  }
+  if(a==='rec-clear'){
+    if(!isL(s))return;const r=recId(v);if(!r||!r.storage_path)return;
+    if(state.confirmClear!==v){state.confirmClear=v;state.confirmDel='';render();return}
+    state.busy=true;render();
+    const rm=await sb.storage.from('study-recordings').remove([r.storage_path]);
+    if(rm.error){state.busy=false;state.merr='파일을 비우지 못했어요: '+rm.error.message;render();return}
+    const{data,error}=await sb.from('study_recordings').update({is_checked:true,storage_path:null,cleared_at:new Date().toISOString()}).eq('id',v).select().single();
+    state.busy=false;
+    if(error){state.merr='파일은 지웠지만 기록을 저장하지 못했어요. 새로고침한 뒤 다시 확인해 주세요: '+error.message;render();return}
+    Object.assign(r,data);try{delete state.recUrl[r.id]}catch(e){}
+    state.confirmClear='';state.merr='';
+    state.rmsg='🗑️ 파일을 비웠어요. 제출·확인 기록은 그대로 남아 있어요.';
+    render();return;
+  }
+  if(a==='rec-del'){
+    const r=recId(v);if(!r)return;
+    const own=r.user_id===state.user.id;
+    if(!own&&!isL(s))return;
+    if(state.confirmDel!==v){state.confirmDel=v;state.confirmClear='';render();return}
+    state.busy=true;render();
+    if(r.storage_path){
+      const rm=await sb.storage.from('study-recordings').remove([r.storage_path]);
+      if(rm.error){state.busy=false;state.merr='파일을 지우지 못했어요: '+rm.error.message;render();return}
+    }
+    const{error}=await sb.from('study_recordings').delete().eq('id',v);
+    state.busy=false;
+    if(error){state.merr='녹음 기록을 지우지 못했어요: '+error.message;render();return}
+    if(state.recs[s.id])state.recs[s.id]=state.recs[s.id].filter(x=>x.id!==v);
+    try{delete state.recUrl[v]}catch(e){}
+    state.confirmDel='';state.merr='';
+    state.rmsg='녹음을 지웠어요.';
+    render();return;
+  }
+  if(a==='rec-nodel'){state.confirmDel='';render();return}
+  if(a==='rec-noclear'){state.confirmClear='';render();return}
+
+  if(a==='bg'){if(e.target!==t)return;closeModal();return}
+  if(a==='x'){closeModal();return}
   if(a==='tab'){state.tab=v;render();return}
   if(a.startsWith('m-')){state.modal={t:a.slice(2)};state.merr='';render();return}
   if(a==='les'){state.modal={t:'les',n:+v};state.merr='';render();return}
@@ -567,11 +902,13 @@ document.addEventListener('click',async e=>{
   if(a==='del-go'){
     if(!isL(s)||!state.modal||!state.modal.ok||state.busy)return;
     state.busy=true;state.merr='';render();
+    const paths=(state.recs[s.id]||[]).filter(r=>r.storage_path).map(r=>r.storage_path);
+    if(paths.length){try{await sb.storage.from('study-recordings').remove(paths)}catch(e){}}
     const{data:gone,error}=await sb.from('studies').delete().eq('id',s.id).select('id');
     state.busy=false;
     if(error||!gone||!gone.length){state.merr='삭제하지 못했어요: '+(error?error.message:'권한이 없어요. 스터디를 만든 사람만 삭제할 수 있어요.');render();return}
     state.studies=state.studies.filter(x=>x.id!==s.id);
-    delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];
+    delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];delete state.recs[s.id];
     try{localStorage.removeItem(fbcKey(s))}catch(e){}
     const next=state.studies[0];
     state.sid=next?next.id:'';
@@ -588,6 +925,18 @@ document.addEventListener('click',async e=>{
 
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.id==='rec-w'){if(state.rec)state.rec.week=t.value?+t.value:null;return}
+  if(t.id==='rec-t'){if(state.rec)state.rec.title=t.value.trim();return}
+  if(t.id==='rec-file'){
+    const f=t.files&&t.files[0];const R=state.rec;if(!R)return;
+    if(!f){R.file=null;R.fileDur=0;render();return}
+    if((f.size||0)>48*1024*1024){R.err='48MB가 넘어서 올릴 수 없어요. 녹음을 조금 나눠 올려 주세요.';R.file=null;t.value='';render();return}
+    R.err='';R.blob=null;
+    try{if(R.url)URL.revokeObjectURL(R.url)}catch(e){}
+    R.url=null;R.file=f;R.fileDur=0;R.busy=true;render();
+    R.fileDur=await readDur(f);
+    R.busy=false;render();return;
+  }
   if(t.id==='sel'){state.sid=t.value;localStorage.setItem('hj_sid',t.value);render();return}
   if(t.id==='del-ok'){if(state.modal&&state.modal.t==='del'){state.modal.ok=t.checked;render()}return}
   if(t.dataset.a==='wf'||t.dataset.a==='sf'){

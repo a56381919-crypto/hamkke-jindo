@@ -252,3 +252,91 @@ grant update (is_read) on public.study_feedbacks to authenticated;
 grant select, insert, update, delete on public.studies to authenticated;
 grant select, insert, delete on public.study_members to authenticated;
 grant select, insert, update, delete on public.completions to authenticated;
+
+-- 6. Study Recordings (읽기 녹음)
+--    오디오 파일은 Storage 버킷 study-recordings 에 {study_id}/{user_id}/{filename} 규칙으로 저장한다.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('study-recordings','study-recordings', false, 52428800,
+  array['audio/mp4','audio/x-m4a','audio/m4a','audio/mpeg','audio/mp3','audio/aac','audio/webm','audio/ogg','audio/wav','audio/x-wav','audio/wave','audio/3gpp','audio/amr','audio/opus','video/mp4','video/webm','application/octet-stream'])
+on conflict (id) do update
+  set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.rec_path_study(p_name text)
+returns uuid language sql immutable as $$
+  select case when split_part(p_name,'/',1) ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+              then split_part(p_name,'/',1)::uuid end;
+$$;
+
+create or replace function public.rec_path_user(p_name text)
+returns uuid language sql immutable as $$
+  select case when split_part(p_name,'/',2) ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+              then split_part(p_name,'/',2)::uuid end;
+$$;
+
+drop policy if exists "recordings_insert_own_folder" on storage.objects;
+create policy "recordings_insert_own_folder" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'study-recordings'
+    and public.rec_path_user(name) = auth.uid()
+    and public.is_study_leader_or_member(public.rec_path_study(name))
+  );
+
+drop policy if exists "recordings_select_owner_or_leader" on storage.objects;
+create policy "recordings_select_owner_or_leader" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'study-recordings'
+    and (public.rec_path_user(name) = auth.uid() or public.is_study_leader(public.rec_path_study(name)))
+  );
+
+drop policy if exists "recordings_delete_owner_or_leader" on storage.objects;
+create policy "recordings_delete_owner_or_leader" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'study-recordings'
+    and (public.rec_path_user(name) = auth.uid() or public.is_study_leader(public.rec_path_study(name)))
+  );
+
+create table if not exists public.study_recordings (
+  id uuid primary key default gen_random_uuid(),
+  study_id uuid not null references public.studies(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  week_num int check (week_num is null or week_num > 0),
+  title text not null default '',
+  storage_path text,
+  duration_sec int not null default 0,
+  file_size bigint not null default 0,
+  is_checked boolean not null default false,
+  cleared_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists study_recordings_study_idx on public.study_recordings (study_id, created_at desc);
+create index if not exists study_recordings_user_idx on public.study_recordings (user_id, created_at desc);
+
+alter table public.study_recordings enable row level security;
+
+drop policy if exists "recordings_select_own_or_class" on public.study_recordings;
+create policy "recordings_select_own_or_class" on public.study_recordings
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_study_leader_or_member(study_id));
+
+drop policy if exists "recordings_insert_own" on public.study_recordings;
+create policy "recordings_insert_own" on public.study_recordings
+  for insert to authenticated
+  with check (user_id = auth.uid() and public.is_study_leader_or_member(study_id));
+
+drop policy if exists "recordings_update_by_leader" on public.study_recordings;
+create policy "recordings_update_by_leader" on public.study_recordings
+  for update to authenticated
+  using (public.is_study_leader(study_id))
+  with check (public.is_study_leader(study_id));
+
+drop policy if exists "recordings_delete_own_or_leader" on public.study_recordings;
+create policy "recordings_delete_own_or_leader" on public.study_recordings
+  for delete to authenticated
+  using (user_id = auth.uid() or public.is_study_leader(study_id));
+
+grant all on table public.study_recordings to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
