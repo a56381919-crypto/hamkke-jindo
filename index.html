@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="함께진도">
+<meta name="apple-mobile-web-app-title" content="함께스터디">
 <meta name="theme-color" content="#5b8c5a">
 <link rel="manifest" href="/manifest.json">
-<title>함께진도</title>
+<title>함께스터디</title>
 <style>
 :root{--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#6b7766;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#a9b5a2;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}}
@@ -172,7 +172,7 @@ async function loadAll(){
 
 function renderAuth(){
   const isUp=state.authMode==='signup';
-  return`<div class="row sp"><h1>🌿 함께진도</h1></div>
+  return`<div class="row sp"><h1>🌿 함께스터디</h1></div>
   <div class="card">
     <h2>${isUp?'처음 오셨나요? 가입하기':'로그인'}</h2>
     <div class="sub">이메일이 없어도 영문 아이디(예: minjun1)만으로 가입할 수 있어요!</div>
@@ -284,7 +284,7 @@ function render(){
   if(!state.user){A.innerHTML=renderAuth();return}
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
-  let h=`<div class="row sp"><h1>🌿 함께진도</h1><div class="row"><button class="ghost" data-a="refresh" title="새로고침">🔄</button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
+  let h=`<div class="row sp"><h1>🌿 함께스터디</h1><div class="row"><button class="ghost" data-a="refresh" title="새로고침">🔄</button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:-4px 0 10px">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
     h+=`<div class="card"><p>아직 참여 중인 스터디가 없어요.</p><div class="row"><button data-a="m-new">+ 새 스터디 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;

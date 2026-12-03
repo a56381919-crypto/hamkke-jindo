@@ -1,6 +1,6 @@
 {
-  "name": "함께진도",
-  "short_name": "함께진도",
+  "name": "함께스터디",
+  "short_name": "함께스터디",
   "description": "아이들과 함께하는 스터디 진도 체크 앱",
   "start_url": "/",
   "display": "standalone",
