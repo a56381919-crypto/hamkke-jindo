@@ -353,13 +353,13 @@ function matrix(s,mem){
 }
 
 function feats(s){
-  const row=(k,icon,label,tip)=>{
+  const row=(k,icon,label)=>{
     const on=k==='enable_photo'?phOn(s):recOn(s);
-    return `<div class="row sp" style="gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1 1 auto;min-width:0"><b>${icon} ${label}</b><div class="sub" style="margin-top:1px">${tip}</div></div><button class="${on?'':'ghost'} btn-s" data-a="tg" data-v="${k}" aria-pressed="${on?'true':'false'}" style="flex:0 0 auto;min-width:64px">${on?'켜짐':'꺼짐'}</button></div>`;
+    return `<div class="row sp" style="gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1 1 auto;min-width:0"><b>${icon} ${label}</b></div><button class="${on?'':'ghost'} btn-s" data-a="tg" data-v="${k}" aria-pressed="${on?'true':'false'}" style="flex:0 0 auto;min-width:64px">${on?'켜짐':'꺼짐'}</button></div>`;
   };
   return `<div class="card"><h2>⚙️ 스터디 기능 설정</h2><div class="sub" style="margin-bottom:2px">필요한 기능만 켜 두세요. 끄면 참여자 화면에서도 사라지지만, 이미 쌓인 기록은 그대로 남아요.</div>
-  ${row('enable_recording','🎙️','읽기 녹음','책을 소리 내어 읽은 녹음을 받아요.')}
-  ${row('enable_photo','📷','사진 인증','읽은 모습·학습장 사진을 받아요.')}</div>`;
+  ${row('enable_recording','🎙️','읽기 녹음')}
+  ${row('enable_photo','📷','사진 인증')}</div>`;
 }
 
 function status(s,lead){
@@ -648,7 +648,7 @@ function modal(s){
   else if(m.t==='del'){
     if(!s)return'';
     const mem=state.members[s.id]||[],n=mem.length,tot=Object.keys(state.done[s.id]||{}).reduce((a,k)=>a+Object.keys(state.done[s.id][k]).length,0),fb=(state.feedbacks[s.id]||[]).length,phn=(state.photos[s.id]||[]).length;
-    b=`<h2>스터디를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 스터디가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 스터디 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div>${phn?`<div class="fi sub">📷 사진 인증 ${phn}장 (사진 파일 포함)</div>`:''}</div></div>
+    b=`<h2>스터디를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 스터디가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 스터디 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div>${phn?`<div class="fi sub">📷 사진 인증 ${phn}장 (사진 파일 포함)</div>`:''}</div>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 스터디를 삭제합니다.</span></label>${err}
     <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'스터디 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
   }
