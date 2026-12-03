@@ -375,11 +375,12 @@ document.addEventListener('click',async e=>{
   if(a==='auth-toggle'){state.authMode=state.authMode==='login'?'signup':'login';state.authErr='';render();return}
   if(a==='auth-go'){
     const email=normEmail($('a-id').value),pw=$('a-pw').value;
+    const nmIn=state.authMode==='signup'?($('a-name').value||$('a-id').value||'').trim():'';
     if(!email||pw.length<6){state.authErr='아이디(이메일)와 6자리 이상 비밀번호를 입력해 주세요.';render();return}
     state.busy=true;state.authErr='';render();
     try{
       if(state.authMode==='signup'){
-        const dn=($('a-name').value||'').trim()||$('a-id').value.trim().split('@')[0];
+        const dn=nmIn;
         const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{display_name:dn}}});
         if(error)throw error;
         state.user=data.user;
