@@ -274,7 +274,7 @@ function fbBanner(s){
 function recCard(s){
   const mine=recMine(s),pend=mine.filter(r=>!r.is_checked).length;
   let h=`<div class="card"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">🎙️ 읽기 녹음</h2><button class="${pend?'':'ghost'} btn-s" data-a="rec-open">${mine.length?'녹음 추가':'녹음하기'}</button></div>
-  <div class="sub" style="margin-top:4px">읽은 소리를 녹음해 제출하면 선생님이 들어 보고 확인해 줘요.${pend?` · <b>확인 기다리는 녹음 ${pend}개</b>`:''}</div>`;
+  ${pend?`<div class="sub" style="margin-top:4px"><b>확인 기다리는 녹음 ${pend}개</b></div>`:''}`;
   if(!mine.length)return h+`</div>`;
   h+=`<div style="margin-top:4px">`;
   mine.forEach(r=>{
@@ -284,7 +284,7 @@ function recCard(s){
     <div class="row sp" style="gap:4px;margin-top:2px"><span class="sub" style="min-width:0;white-space:nowrap">${durTxt(r.duration_sec)} · ${sizeTxt(r.file_size)}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${st}<button class="ghost btn-s" data-a="rec-del" data-v="${r.id}" title="내 녹음 삭제"${del?' hidden':''}>✕</button></span></div>`;
     if(r.storage_path){
       if(url)h+=`<audio controls src="${esc(url)}" style="width:100%;height:38px;margin-top:6px"></audio>`;
-      else h+=`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost btn-s" data-a="rec-play" data-v="${r.id}">▶ 들어 보기</button><span class="sub">선생님도 같은 녹음을 들어요</span></div>`;
+      else h+=`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost btn-s" data-a="rec-play" data-v="${r.id}">▶ 들어 보기</button></div>`;
     }else h+=`<div class="sub" style="margin-top:4px">🗑️ 선생님이 용량을 비웠어요. 제출·확인 기록은 남아 있어요.</div>`;
     if(del)h+=`<div class="row" style="gap:6px;margin-top:6px"><span class="sub" style="font-weight:700;color:var(--warn)">정말 삭제할까요?</span><button class="warn btn-s" data-a="rec-del" data-v="${r.id}">삭제</button><button class="ghost btn-s" data-a="rec-nodel">취소</button></div>`;
     h+=`</div>`;
