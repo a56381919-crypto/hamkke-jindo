@@ -34,8 +34,8 @@ h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 
 @media(min-width:420px){.brandbar .brand{width:152px}}
 /* 어두운 화면에서는 로고의 갈색 글자가 배경에 묻혀 버려서, 크림색 판을 뒤에 깔아 준다.
    밝은 화면의 배경색(#fbf7ec)과 같은 색이고 box-shadow라서 자리 차지는 없다. */
-:root[data-theme="dark"] .brandbar .brand{background:#fbf7ec;border-radius:10px;box-shadow:0 0 0 5px #fbf7ec}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .brandbar .brand{background:#fbf7ec;border-radius:10px;box-shadow:0 0 0 5px #fbf7ec}}
+:root[data-theme="dark"] .brandbar .brand{background:#fbf7ec;border-radius:10px;box-shadow:0 0 0 4px #fbf7ec;margin-right:6px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .brandbar .brand{background:#fbf7ec;border-radius:10px;box-shadow:0 0 0 4px #fbf7ec;margin-right:6px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
 .sub{color:var(--sub);font-size:14px;letter-spacing:0 !important;word-spacing:normal !important}
