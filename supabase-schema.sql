@@ -61,7 +61,7 @@ alter table public.studies enable row level security;
 alter table public.study_members enable row level security;
 alter table public.completions enable row level security;
 
--- Helper: check membership without RLS recursion
+-- Helper: check membership or leadership without RLS recursion
 create or replace function public.is_study_member(p_study_id uuid)
 returns boolean
 language sql
@@ -71,6 +71,19 @@ as $$
   select exists (
     select 1 from public.study_members
     where study_id = p_study_id and user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_study_leader_or_member(p_study_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.studies where id = p_study_id and leader_id = auth.uid()
+  ) or exists (
+    select 1 from public.study_members where study_id = p_study_id and user_id = auth.uid()
   );
 $$;
 
@@ -99,7 +112,7 @@ create policy "studies_delete_leader" on public.studies
 drop policy if exists "members_select_same_study" on public.study_members;
 create policy "members_select_same_study" on public.study_members
   for select to authenticated
-  using (user_id = auth.uid() or public.is_study_member(study_id));
+  using (user_id = auth.uid() or public.is_study_leader_or_member(study_id));
 
 drop policy if exists "members_insert_self" on public.study_members;
 create policy "members_insert_self" on public.study_members
@@ -115,7 +128,7 @@ create policy "members_delete_self" on public.study_members
 drop policy if exists "completions_select_member" on public.completions;
 create policy "completions_select_member" on public.completions
   for select to authenticated
-  using (public.is_study_member(study_id));
+  using (public.is_study_leader_or_member(study_id));
 
 drop policy if exists "completions_insert_own" on public.completions;
 create policy "completions_insert_own" on public.completions

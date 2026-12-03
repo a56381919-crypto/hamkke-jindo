@@ -233,9 +233,10 @@ function matrix(s,mem){
 }
 
 function status(s,lead){
-  const mem=state.members[s.id]||[state.user.id];
+  const mem=state.members[s.id]||[];
+  if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 스터디원이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
-  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 리더 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div>`:''}`;
+  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div>`:''}`;
   rows.forEach(r=>{h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="badge b-${r.label}">${r.label}</span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료</div></div>`});
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
@@ -263,7 +264,7 @@ function skinUI(){
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
+  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inv')b=`<h2>초대 링크 & 코드</h2><div class="sub">이 링크를 아이들에게 보내면 가입 후 바로 들어올 수 있어요. (초대 코드: <b>${esc(s.invite_code)}</b>)</div><input id="inv-url" readonly value="${location.origin}/?join=${esc(s.invite_code)}" style="margin-top:8px"><div class="row" style="margin-top:14px"><button data-a="copy">링크 복사</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 강의 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
@@ -281,7 +282,8 @@ function render(){
   const A=document.getElementById('app');
   if(state.loading){A.innerHTML='<div class="card center">🌿 불러오는 중...</div>';return}
   if(!state.user){A.innerHTML=renderAuth();return}
-  const s=cur(),mem=s?(state.members[s.id]||[state.user.id]):[];
+  const s=cur(),mem=s?(state.members[s.id]||[]):[];
+  const isPart=s?mem.includes(state.user.id):true;
   let h=`<div class="row sp"><h1>🌿 함께진도</h1><div class="row"><button class="ghost" data-a="refresh" title="새로고침">🔄</button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:-4px 0 10px">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
@@ -289,13 +291,15 @@ function render(){
   }else{
     state.sid=s.id;localStorage.setItem('hj_sid',s.id);
     const lead=isL(s);
+    if(!isPart&&state.tab==='home')state.tab='stat';
     h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 스터디</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
-    <div class="card"><div class="row sp"><h2 style="margin:0">${esc(s.name)}</h2>${lead?'<span class="badge b-리더">리더</span>':''}</div>
+    <div class="card"><div class="row sp"><h2 style="margin:0">${esc(s.name)}</h2>${lead?`<span class="badge b-리더">${isPart?'리더':'스터디 매니저'}</span>`:''}</div>
     <div class="sub">📖 ${esc(s.book)}<br>🗓 ${s.start_date} ~ ${s.end_date} · 참여자 ${mem.length}명</div></div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
-    if(state.tab==='home')h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
-    h+=`<div class="tabs">${[['home','🏠','내 진도'],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']].map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
+    if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
+    const tabList=isPart?[['home','🏠','내 진도'],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
+    h+=`<div class="tabs">${tabList.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
   }
   if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
   h+=modal(s);
@@ -400,6 +404,7 @@ document.addEventListener('click',async e=>{
 
   if(a==='create'){
     const name=$('n1').value.trim(),tot=+$('n5').value||10,st0=$('n3').value||T,en0=$('n4').value||add(T,55);
+    const role=$('n-role')?$('n-role').value:'member';
     if(!name){state.merr='그룹 이름을 입력해 주세요.';render();return}
     if(en0<=st0){state.merr='종료일이 시작일보다 늦어야 해요.';render();return}
     const weeks=autoWeeks(st0,en0,tot),code=Math.random().toString(36).slice(2,8).toUpperCase();
@@ -407,8 +412,13 @@ document.addEventListener('click',async e=>{
       name,book:$('n2').value.trim()||'교재 미정',start_date:st0,end_date:en0,total_lessons:tot,leader_id:state.user.id,invite_code:code,weeks
     }).select().single();
     if(error){state.merr='생성 실패: '+error.message;render();return}
-    await sb.from('study_members').insert({study_id:ns.id,user_id:state.user.id});
-    state.sid=ns.id;localStorage.setItem('hj_sid',ns.id);state.tab='home';state.modal=null;state.merr='';
+    if(role!=='manager'){
+      await sb.from('study_members').insert({study_id:ns.id,user_id:state.user.id});
+      state.tab='home';
+    }else{
+      state.tab='stat';
+    }
+    state.sid=ns.id;localStorage.setItem('hj_sid',ns.id);state.modal=null;state.merr='';
     state.msg='스터디가 만들어졌어요! 초대 링크로 아이들을 불러 보세요.';
     await loadAll();return;
   }
