@@ -99,8 +99,14 @@ let state={
   recs:{},
   rec:null,
   recUrl:{},
+  photos:{},
+  pUrl:{},
+  ph:null,
+  pview:null,
   confirmDel:'',
   confirmClear:'',
+  confirmPdel:'',
+  confirmPclr:'',
   rmsg:'',
   authMode:'login',
   authErr:'',
@@ -158,6 +164,12 @@ const recAll=s=>(state.recs[s.id]||[]);
 const recFor=(s,uid)=>recAll(s).filter(r=>r.user_id===uid);
 const recMine=s=>recFor(s,state.user.id);
 const recId=id=>Object.values(state.recs).reduce((a,l)=>a.concat(l),[]).find(r=>r.id===id);
+const photoAll=s=>(state.photos[s.id]||[]);
+const photoFor=(s,uid)=>photoAll(s).filter(p=>p.user_id===uid);
+const photoMine=s=>photoFor(s,state.user.id);
+const photoId=id=>Object.values(state.photos).reduce((a,l)=>a.concat(l),[]).find(p=>p.id===id);
+const phOn=s=>!!(s&&s.enable_photo);
+const recOn=s=>!(s&&s.enable_recording===false);
 const durTxt=v=>{v=Math.max(0,Math.round(v||0));const h=Math.floor(v/3600),m=Math.floor(v%3600/60),x=v%60;return(h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
 const sizeTxt=b=>{b=+b||0;if(!b)return'0KB';if(b>=1048576)return(b/1048576).toFixed(1)+'MB';return Math.max(1,Math.round(b/1024))+'KB'};
 
@@ -193,14 +205,21 @@ async function loadAll(){
     const ids=state.studies.map(s=>s.id);
     state.members={};state.done={};state.profiles={[state.user.id]:state.profile};
     if(ids.length){
-      const[{data:mems},{data:comps},{data:fbs},{data:recs}]=await Promise.all([
+      const[{data:mems},{data:comps},{data:fbs},{data:recs},{data:phs}]=await Promise.all([
         sb.from('study_members').select('*').in('study_id',ids),
         sb.from('completions').select('*').in('study_id',ids),
         sb.from('study_feedbacks').select('*').in('study_id',ids).order('created_at',{ascending:false}),
-        sb.from('study_recordings').select('*').in('study_id',ids).order('created_at',{ascending:false})
+        sb.from('study_recordings').select('*').in('study_id',ids).order('created_at',{ascending:false}),
+        sb.from('study_photos').select('*').in('study_id',ids).order('created_at',{ascending:false})
       ]);
       state.feedbacks={};
       state.recs={};
+      state.photos={};
+      state.pUrl={};
+      (phs||[]).forEach(p=>{
+        if(!state.photos[p.study_id])state.photos[p.study_id]=[];
+        state.photos[p.study_id].push(p);
+      });
       (recs||[]).forEach(r=>{
         if(!state.recs[r.study_id])state.recs[r.study_id]=[];
         state.recs[r.study_id].push(r);
@@ -222,6 +241,12 @@ async function loadAll(){
       });
       const{data:profs}=await sb.from('profiles').select('*').in('id',[...uids]);
       (profs||[]).forEach(p=>{state.profiles[p.id]=p});
+      // 사진 썸네일: 올린 사진은 한 번에 서명 URL 을 받아 둔다(1시간)
+      const ppaths=(phs||[]).filter(p=>p.storage_path).map(p=>p.storage_path);
+      if(ppaths.length){
+        const{data:su}=await sb.storage.from('study-photos').createSignedUrls(ppaths,3600);
+        (su||[]).forEach(x=>{if(x&&x.signedUrl)state.pUrl[x.path]=x.signedUrl});
+      }
     }
   }catch(err){
     state.msg='데이터를 불러오는 중 문제가 생겼어요: '+(err.message||err);
@@ -296,7 +321,8 @@ function home(s){
   const uid=state.user.id,st=stat(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
   ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${s.total_lessons}강 완료${st.w>=0?` · 이번 주 목표 ${s.weeks[st.w].a}~${s.weeks[st.w].b}강`:' · 아직 시작 전이에요'}</div></div>
-  ${recCard(s)}
+  ${recOn(s)?recCard(s):''}
+  ${phOn(s)?photoCard(s):''}
   <div class="cols">`;
   (s.weeks||[]).forEach((w,i)=>{
     const[a,b]=wr(s,i);let c='';
@@ -326,18 +352,31 @@ function matrix(s,mem){
   return h;
 }
 
+function feats(s){
+  const row=(k,icon,label,tip)=>{
+    const on=k==='enable_photo'?phOn(s):recOn(s);
+    return `<div class="row sp" style="gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1 1 auto;min-width:0"><b>${icon} ${label}</b><div class="sub" style="margin-top:1px">${tip}</div></div><button class="${on?'':'ghost'} btn-s" data-a="tg" data-v="${k}" aria-pressed="${on?'true':'false'}" style="flex:0 0 auto;min-width:64px">${on?'켜짐':'꺼짐'}</button></div>`;
+  };
+  return `<div class="card"><h2>⚙️ 스터디 기능 설정</h2><div class="sub" style="margin-bottom:2px">필요한 기능만 켜 두세요. 끄면 참여자 화면에서도 사라지지만, 이미 쌓인 기록은 그대로 남아요.</div>
+  ${row('enable_recording','🎙️','읽기 녹음','책을 소리 내어 읽은 녹음을 받아요.')}
+  ${row('enable_photo','📷','사진 인증','읽은 모습·학습장 사진을 받아요.')}</div>`;
+}
+
 function status(s,lead){
   const mem=state.members[s.id]||[];
   if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 스터디원이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
-  const recPend=lead?mem.reduce((a,u)=>a+recFor(s,u).filter(x=>!x.is_checked).length,0):0;
-  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}</div>`:''}`;
+  const recPend=lead&&recOn(s)?mem.reduce((a,u)=>a+recFor(s,u).filter(x=>!x.is_checked).length,0):0;
+  const phPend=lead&&phOn(s)?mem.reduce((a,u)=>a+photoFor(s,u).filter(x=>!x.is_checked&&x.storage_path).length,0):0;
+  let h=matrix(s,mem)+(lead?feats(s):'')+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명${recPend?` · <b>🎙️ 확인할 녹음 ${recPend}개</b>`:''}${phPend?` · <b>📷 확인할 사진 ${phPend}장</b>`:''}</div>`:''}`;
   rows.forEach(r=>{
     const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
     const btn=lead&&r.uid!==state.user.id?`<button class="ghost btn-s" data-a="fb-open" data-v="${r.uid}">💬 피드백</button>`:'';
     const rl=lead?recFor(s,r.uid):[],rpend=rl.filter(x=>!x.is_checked).length;
-    const rbtn=lead&&r.uid!==state.user.id?`<button class="${rpend?'':'ghost'} btn-s" data-a="recs" data-v="${r.uid}" title="읽기 녹음 ${rl.length}개 · 확인 안 함 ${rpend}개">🎙️ ${rpend||rl.length}</button>`:'';
-    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
+    const rbtn=lead&&r.uid!==state.user.id&&recOn(s)?`<button class="${rpend?'':'ghost'} btn-s" data-a="recs" data-v="${r.uid}" title="읽기 녹음 ${rl.length}개 · 확인 안 함 ${rpend}개">🎙️ ${rpend||rl.length}</button>`:'';
+    const pl=lead?photoFor(s,r.uid):[],ppend=pl.filter(x=>!x.is_checked&&x.storage_path).length;
+    const pbtn=lead&&r.uid!==state.user.id&&phOn(s)?`<button class="${ppend?'':'ghost'} btn-s" data-a="phs" data-v="${r.uid}" title="사진 인증 ${pl.length}장 · 확인 안 함 ${ppend}장">📷 ${ppend||pl.length}</button>`:'';
+    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
@@ -420,10 +459,169 @@ function recsSheet(s,m){
   return h;
 }
 
+/* ---------- 📷 사진 인증 ---------- */
+function phNew(s){
+  state.ph={blob:null,thumb:'',w:0,h:0,orig:0,size:0,week:s?Math.max(1,(curWeek(s)||0)+1):null,caption:'',err:'',busy:false};
+  return state.ph;
+}
+function phCleanup(){
+  const P=state.ph;if(P&&P.thumb){try{URL.revokeObjectURL(P.thumb)}catch(e){}}
+  state.ph=null;state.pview=null;state.confirmPdel='';state.confirmPclr='';
+}
+
+function compressImage(file,maxSide,quality){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();let done=false;
+    const fail=m=>{if(done)return;done=true;try{URL.revokeObjectURL(url)}catch(e){};rej(new Error(m))};
+    img.onload=()=>{
+      if(done)return;
+      try{
+        let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+        if(!w||!h)return fail('사진 크기를 읽지 못했어요. 다른 사진으로 골라 주세요.');
+        const k=Math.min(1,maxSide/Math.max(w,h));
+        w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        const cx=cv.getContext('2d');
+        cx.fillStyle='#fff';cx.fillRect(0,0,w,h);
+        cx.drawImage(img,0,0,w,h);
+        cv.toBlob(b=>{
+          if(done)return;
+          if(!b)return fail('사진을 변환하지 못했어요. 다른 사진으로 골라 주세요.');
+          done=true;try{URL.revokeObjectURL(url)}catch(e){}
+          res({blob:b,w,h});
+        },'image/jpeg',quality);
+      }catch(e){fail('사진을 변환하지 못했어요: '+((e&&e.message)||''))}
+    };
+    img.onerror=()=>fail('이 사진은 브라우저에서 열 수 없어요. 다른 사진으로 골라 주세요.');
+    img.src=url;
+  });
+}
+
+async function phPick(file){
+  const P=state.ph;if(!P||!file)return;
+  if(!/^image\//i.test(file.type||'')){P.err='사진 파일만 올릴 수 있어요.';render();return}
+  if(P.thumb){try{URL.revokeObjectURL(P.thumb)}catch(e){}}
+  P.thumb='';P.blob=null;P.orig=file.size||0;P.err='';P.busy=true;render();
+  try{
+    const r=await compressImage(file,1080,0.72);
+    if(r.blob.size>10*1024*1024)throw new Error('줄여도 10MB가 넘어요. 다른 사진으로 골라 주세요.');
+    if(state.ph!==P)return;
+    P.blob=r.blob;P.w=r.w;P.h=r.h;P.size=r.blob.size;P.thumb=URL.createObjectURL(r.blob);
+  }catch(e){
+    if(state.ph!==P)return;
+    P.blob=null;P.thumb='';P.err=(e&&e.message)||'사진을 준비하지 못했어요.';
+  }
+  P.busy=false;render();
+}
+
+async function phSubmit(s){
+  const P=state.ph;if(!P||P.busy)return;
+  P.err='';
+  if($('ph-w'))P.week=$('ph-w').value?+$('ph-w').value:null;
+  if($('ph-c'))P.caption=$('ph-c').value;
+  if(!P.blob){P.err='먼저 사진을 골라 주세요.';render();return}
+  P.busy=true;render();
+  const path=`${s.id}/${state.user.id}/${Date.now()}.jpg`;
+  try{
+    const up=await sb.storage.from('study-photos').upload(path,P.blob,{contentType:'image/jpeg',upsert:false});
+    if(up.error)throw up.error;
+    const row={study_id:s.id,user_id:state.user.id,week_num:P.week||null,caption:(P.caption||'').trim(),storage_path:path,file_size:P.blob.size};
+    const ins=await sb.from('study_photos').insert(row).select().single();
+    if(ins.error){await sb.storage.from('study-photos').remove([path]);throw ins.error}
+    if(!state.photos[s.id])state.photos[s.id]=[];
+    state.photos[s.id].unshift(ins.data);
+    const{data:su}=await sb.storage.from('study-photos').createSignedUrl(path,3600);
+    if(su&&su.signedUrl)state.pUrl[path]=su.signedUrl;
+    phCleanup();state.modal=null;state.merr='';
+    state.msg='📷 사진을 올렸어요. 선생님이 확인해 줄 거예요.';
+    render();
+  }catch(e){
+    if(state.ph!==P)return;
+    P.busy=false;
+    P.err='올리지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
+    render();
+  }
+}
+
+function phThumb(p,size){
+  const url=p.storage_path?(state.pUrl[p.storage_path]||''):'';
+  return `<button data-a="ph-view" data-v="${p.id}" style="width:${size}px;height:${size}px;padding:0;flex:0 0 auto;border-radius:10px;overflow:hidden;background:var(--gl);display:flex;align-items:center;justify-content:center;font-size:22px">${url?`<img src="${esc(url)}" alt="사진" style="width:100%;height:100%;object-fit:cover;display:block">`:'📷'}</button>`;
+}
+const phBadge=p=>p.is_checked?`<span class="badge b-정상">✓ 선생님 확인</span>`:(!p.storage_path?`<span class="badge" style="background:var(--gl);color:var(--g)">기록만 남음</span>`:`<span class="badge b-지연">확인 대기</span>`);
+
+function photoCard(s){
+  const mine=photoMine(s),pend=mine.filter(p=>!p.is_checked&&p.storage_path).length;
+  let h=`<div class="card"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">📷 사진 인증</h2><button class="${pend?'':'ghost'} btn-s" data-a="ph-open">${mine.length?'사진 추가':'사진 올리기'}</button></div>`;
+  if(pend)h+=`<div class="sub" style="margin-top:4px"><b>선생님 확인을 기다리는 사진 ${pend}장</b></div>`;
+  if(!mine.length)return h+`<div class="sub" style="margin-top:6px">읽은 모습이나 학습장을 찍어 올려 인증해요.</div></div>`;
+  const mineView=state.pview?mine.find(p=>p.id===state.pview):null;
+  if(mineView){
+    const vu=mineView.storage_path?(state.pUrl[mineView.storage_path]||''):'';
+    h+=`<div style="margin-top:10px;background:#000;border-radius:12px;overflow:hidden;text-align:center">${vu?`<img src="${esc(vu)}" alt="사진 크게 보기" style="max-width:100%;max-height:60vh;display:block;margin:0 auto">`:`<div class="sub" style="padding:20px;color:#fff">사진 파일이 없어요.</div>`}</div><div class="row" style="margin-top:6px"><button class="ghost btn-s" data-a="ph-closeview">크게 보기 닫기</button></div>`;
+  }
+  h+=`<div style="margin-top:4px">`;
+  mine.forEach(p=>{
+    const del=state.confirmPdel===p.id;
+    h+=`<div class="fi"><div class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start">${phThumb(p,66)}
+      <div style="flex:1 1 auto;min-width:0">
+        <div class="row sp" style="gap:6px;flex-wrap:nowrap"><b style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.week_num?p.week_num+'주차 · ':''}${mdT(p.created_at)}</b>${phBadge(p)}</div>
+        ${p.caption?`<div class="sub" style="margin-top:2px;word-break:break-word">${esc(p.caption)}</div>`:''}
+        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:nowrap"><span class="sub">${p.storage_path?sizeTxt(p.file_size):'🗑️ 파일 비움'}</span><button class="ghost btn-s" data-a="ph-del" data-v="${p.id}" title="내 사진 삭제"${del?' hidden':''}>✕</button></div>
+        ${del?`<div class="row" style="gap:6px;margin-top:6px"><span class="sub" style="font-weight:700;color:var(--warn)">정말 삭제할까요?</span><button class="warn btn-s" data-a="ph-del" data-v="${p.id}" ${state.busy?'disabled':''}>${state.busy?'지우는 중...':'삭제'}</button><button class="ghost btn-s" data-a="ph-nodel">취소</button></div>`:''}
+      </div></div></div>`;
+  });
+  return h+`</div></div>`;
+}
+
+function phSheet(s){
+  const P=state.ph||phNew(s),wk=P.week==null?'':String(P.week);
+  let h=`<h2>📷 사진 인증</h2><div class="sub">책을 읽는 모습이나 학습장을 찍어 올려요. 올릴 때 사진을 작게 줄여서 보내요.</div>
+  <label>사진 고르기</label><input type="file" id="ph-file" accept="image/*">
+  ${P.busy&&!P.thumb?`<div class="sub" style="margin-top:8px">사진을 준비하는 중...</div>`:''}
+  ${P.thumb?`<div class="row" style="gap:10px;margin-top:10px;align-items:flex-start"><img src="${P.thumb}" alt="미리보기" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)"><div class="sub" style="flex:1 1 auto;min-width:0">${P.w}×${P.h}로 줄였어요<br>원본 ${sizeTxt(P.orig)} → <b>올릴 사진 ${sizeTxt(P.size)}</b></div></div>`:''}
+  <label>주차</label><select id="ph-w"><option value="">주차 선택 안 함</option>${(s.weeks||[]).map((w,i)=>`<option value="${i+1}"${wk===String(i+1)?' selected':''}>${i+1}주차 (${w.a}~${w.b}강)</option>`).join('')}</select>
+  <label>한마디 (선택)</label><input id="ph-c" maxlength="60" value="${esc(P.caption||'')}" placeholder="예: 오늘 3강까지 읽었어요">
+  ${P.err?`<div class="err">${esc(P.err)}</div>`:''}
+  <div class="row" style="margin-top:14px"><button data-a="ph-submit" style="flex:1" ${(P.busy||!P.blob)?'disabled':''}>${P.busy?'올리는 중...':'사진 올리기'}</button><button class="ghost" data-a="x">닫기</button></div>`;
+  return h;
+}
+
+function phsSheet(s,m){
+  const uid=m.uid,nm=nameOf(uid),list=photoFor(s,uid),pend=list.filter(p=>!p.is_checked&&p.storage_path).length;
+  const used=list.reduce((a,p)=>a+(p.storage_path?(+p.file_size||0):0),0),freed=list.filter(p=>p.cleared_at).length;
+  let h=`<h2>📷 ${esc(nm)} 사진 인증</h2><div class="sub">전체 ${list.length}장 · 확인 안 함 ${pend}장 · 지금 쓰는 용량 ${sizeTxt(used)}${freed?` · 비운 사진 ${freed}장`:''}</div>`;
+  if(state.merr)h+=`<div class="err">${esc(state.merr)}</div>`;
+  if(state.rmsg)h+=`<div class="sub" style="margin-top:8px;background:var(--gl);border-radius:10px;padding:8px 10px;font-weight:700">${esc(state.rmsg)}</div>`;
+  if(!list.length)h+=`<div class="sub" style="margin-top:10px">아직 올린 사진이 없어요.</div>`;
+  const view=state.pview?photoId(state.pview):null;
+  if(view){
+    const vu=view.storage_path?(state.pUrl[view.storage_path]||''):'';
+    h+=`<div style="margin-top:10px;background:#000;border-radius:12px;overflow:hidden;text-align:center">${vu?`<img src="${esc(vu)}" alt="사진 크게 보기" style="max-width:100%;max-height:60vh;display:block;margin:0 auto">`:`<div class="sub" style="padding:20px;color:#fff">사진 파일이 없어요.</div>`}</div><div class="row" style="margin-top:6px"><button class="ghost btn-s" data-a="ph-closeview">크게 보기 닫기</button></div>`;
+  }
+  list.forEach(p=>{
+    const has=!!p.storage_path,del=state.confirmPdel===p.id,clr=state.confirmPclr===p.id;
+    h+=`<div class="fi"><div class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start">${phThumb(p,66)}
+      <div style="flex:1 1 auto;min-width:0">
+        <div class="row sp" style="gap:6px;flex-wrap:nowrap"><b>${p.week_num?p.week_num+'주차 · ':''}${mdT(p.created_at)}</b><span class="sub" style="white-space:nowrap">${p.is_checked?'✓ 확인 완료':'확인 전'}</span></div>
+        ${p.caption?`<div class="sub" style="margin-top:2px;word-break:break-word">${esc(p.caption)}</div>`:''}
+        <div class="sub" style="margin-top:2px">${has?sizeTxt(p.file_size)+' 사용 중':'🗑️ 파일 비움 (0KB)'}</div>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${!p.is_checked?`<button class="ghost btn-s" data-a="ph-check" data-v="${p.id}">✓ 확인 완료</button>`:''}${has?`<button class="ghost btn-s" data-a="ph-clear" data-v="${p.id}">🗑️ 확인 후 사진 비우기</button>`:''}<button class="ghost btn-s" data-a="ph-del" data-v="${p.id}"${del?' hidden':''}>기록 삭제</button></div>
+        ${clr&&has?`<div class="sub" style="margin-top:6px;color:var(--warn);font-weight:700">사진을 비우면 다시 볼 수 없어요. '제출·확인 완료' 기록은 남고 용량은 0이 돼요.</div><div class="row" style="gap:6px;margin-top:6px"><button class="warn btn-s" data-a="ph-clear" data-v="${p.id}" ${state.busy?'disabled':''}>${state.busy?'비우는 중...':'정말 비울까요?'}</button><button class="ghost btn-s" data-a="ph-noclear">취소</button></div>`:''}
+        ${del?`<div class="row" style="gap:6px;margin-top:6px"><span class="sub" style="font-weight:700;color:var(--warn)">정말 삭제할까요?</span><button class="warn btn-s" data-a="ph-del" data-v="${p.id}" ${state.busy?'disabled':''}>${state.busy?'지우는 중...':'삭제'}</button><button class="ghost btn-s" data-a="ph-nodel">취소</button></div>`:''}
+      </div></div></div>`;
+  });
+  h+=`<div class="sub rtip">✓ 확인 완료는 아이에게 보이고 기록은 남아요. 사진을 비우면 저장 공간만 100% 돌려받고 제출·확인 기록은 그대로 남아요.</div>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="ghost" data-a="x">닫기</button></div>`;
+  return h;
+}
+
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row dpair"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
+  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row dpair"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>
+    <div style="margin-top:10px"><b style="font-size:14px">쓰고 싶은 기능</b><div class="sub" style="margin-top:1px">나중에 「스터디 현황 > ⚙️ 스터디 기능 설정」에서 언제든 켜고 끌 수 있어요.</div>
+    <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:8px 0 0"><input type="checkbox" id="n-rec" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>🎙️ 읽기 녹음 기능 사용</span></label>
+    <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:6px 0 0"><input type="checkbox" id="n-photo" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>📷 사진 인증 기능 사용</span></label></div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inv')b=`<h2>초대 링크 & 코드</h2><div class="sub">이 링크를 아이들에게 보내면 가입 후 바로 들어올 수 있어요. (초대 코드: <b>${esc(s.invite_code)}</b>)</div><input id="inv-url" readonly value="${location.origin}/?join=${esc(s.invite_code)}" style="margin-top:8px"><div class="row" style="margin-top:14px"><button data-a="copy">링크 복사</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inbox'){
@@ -449,13 +647,15 @@ function modal(s){
   }
   else if(m.t==='del'){
     if(!s)return'';
-    const mem=state.members[s.id]||[],n=mem.length,tot=Object.keys(state.done[s.id]||{}).reduce((a,k)=>a+Object.keys(state.done[s.id][k]).length,0),fb=(state.feedbacks[s.id]||[]).length;
-    b=`<h2>스터디를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 스터디가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 스터디 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div></div>
+    const mem=state.members[s.id]||[],n=mem.length,tot=Object.keys(state.done[s.id]||{}).reduce((a,k)=>a+Object.keys(state.done[s.id][k]).length,0),fb=(state.feedbacks[s.id]||[]).length,phn=(state.photos[s.id]||[]).length;
+    b=`<h2>스터디를 삭제할까요?</h2><div class="sub">삭제하면 <b>${esc(s.name)}</b> 스터디가 참여자 화면에서도 사라져요. 되돌릴 수 없어요.</div><div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>함께 삭제되는 것</b></div><div class="fi sub">👥 참여자 ${n}명의 스터디 연결</div><div class="fi sub">✅ 진도·소감 기록 ${tot}개</div><div class="fi sub">💬 주고받은 피드백 ${fb}개</div>${phn?`<div class="fi sub">📷 사진 인증 ${phn}장 (사진 파일 포함)</div>`:''}</div></div>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 스터디를 삭제합니다.</span></label>${err}
     <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'스터디 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
   }
   else if(m.t==='rec')b=recSheet(s);
   else if(m.t==='recs')b=recsSheet(s,m);
+  else if(m.t==='ph')b=phSheet(s);
+  else if(m.t==='phs')b=phsSheet(s,m);
   else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 강의 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
   else if(m.t==='skin')b=skinUI();
   else if(m.t==='les'){
@@ -641,7 +841,8 @@ async function recSubmit(s){
 
 function closeModal(){
   if(state.modal&&state.modal.t==='rec'){recCleanup();state.rec=null}
-  state.modal=null;state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';render();
+  if(state.modal&&state.modal.t==='ph')phCleanup();
+  state.modal=null;state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';state.pview=null;render();
 }
 
 document.addEventListener('click',async e=>{
@@ -763,6 +964,81 @@ document.addEventListener('click',async e=>{
   if(a==='rec-nodel'){state.confirmDel='';render();return}
   if(a==='rec-noclear'){state.confirmClear='';render();return}
 
+  if(a==='tg'){
+    if(!isL(s))return;
+    const k=v;if(k!=='enable_recording'&&k!=='enable_photo')return;
+    const on=k==='enable_photo'?phOn(s):recOn(s),next=!on;
+    const{data,error}=await sb.from('studies').update({[k]:next}).eq('id',s.id).select().single();
+    if(error){state.msg='설정을 저장하지 못했어요: '+error.message;render();return}
+    Object.assign(s,data);
+    state.msg=next?`${k==='enable_photo'?'📷 사진 인증':'🎙️ 읽기 녹음'} 기능을 켰어요.`:`${k==='enable_photo'?'📷 사진 인증':'🎙️ 읽기 녹음'} 기능을 껐어요. 기록은 그대로 남아 있어요.`;
+    render();return;
+  }
+  if(a==='ph-open'){
+    if(!s)return;
+    state.modal={t:'ph'};state.merr='';state.rmsg='';state.confirmPdel='';state.confirmPclr='';state.pview=null;
+    phNew(s);render();return;
+  }
+  if(a==='ph-submit'){if(!s)return;await phSubmit(s);return}
+  if(a==='phs'){
+    if(!isL(s))return;
+    state.modal={t:'phs',uid:v};state.merr='';state.rmsg='';state.confirmPdel='';state.confirmPclr='';state.pview=null;render();return;
+  }
+  if(a==='ph-view'){
+    const p=photoId(v);if(!p)return;
+    if(p.storage_path&&!state.pUrl[p.storage_path]){
+      t.disabled=true;
+      const{data,error}=await sb.storage.from('study-photos').createSignedUrl(p.storage_path,3600);
+      if(error){state.merr='사진을 열지 못했어요: '+error.message;render();return}
+      if(data&&data.signedUrl)state.pUrl[p.storage_path]=data.signedUrl;
+    }
+    state.pview=state.pview===v?null:v;render();return;
+  }
+  if(a==='ph-closeview'){state.pview=null;render();return}
+  if(a==='ph-check'){
+    if(!isL(s))return;const p=photoId(v);if(!p)return;
+    const{data,error}=await sb.from('study_photos').update({is_checked:true}).eq('id',v).select().single();
+    if(error){state.merr='확인 표시를 저장하지 못했어요: '+error.message;render();return}
+    Object.assign(p,data);state.merr='';state.rmsg='✓ 확인 완료로 표시했어요.';render();return;
+  }
+  if(a==='ph-clear'){
+    if(!isL(s))return;const p=photoId(v);if(!p||!p.storage_path)return;
+    if(state.confirmPclr!==v){state.confirmPclr=v;state.confirmPdel='';render();return}
+    const oldPath=p.storage_path;
+    state.busy=true;render();
+    const rm=await sb.storage.from('study-photos').remove([oldPath]);
+    if(rm.error){state.busy=false;state.merr='사진을 비우지 못했어요: '+rm.error.message;render();return}
+    const{data,error}=await sb.from('study_photos').update({is_checked:true,storage_path:null,cleared_at:new Date().toISOString()}).eq('id',v).select().single();
+    state.busy=false;
+    if(error){state.merr='사진은 지웠지만 기록을 저장하지 못했어요. 새로고침한 뒤 다시 확인해 주세요: '+error.message;render();return}
+    Object.assign(p,data);try{delete state.pUrl[oldPath]}catch(e){}
+    if(state.pview===v)state.pview=null;
+    state.confirmPclr='';state.merr='';
+    state.rmsg='🗑️ 사진을 비웠어요. 제출·확인 기록은 그대로 남아 있어요.';
+    render();return;
+  }
+  if(a==='ph-del'){
+    const p=photoId(v);if(!p)return;
+    const own=p.user_id===state.user.id;
+    if(!own&&!isL(s))return;
+    if(state.confirmPdel!==v){state.confirmPdel=v;state.confirmPclr='';render();return}
+    const oldPath=p.storage_path;
+    state.busy=true;render();
+    if(oldPath){
+      const rm=await sb.storage.from('study-photos').remove([oldPath]);
+      if(rm.error){state.busy=false;state.merr='사진 파일을 지우지 못했어요: '+rm.error.message;render();return}
+    }
+    const{error}=await sb.from('study_photos').delete().eq('id',v);
+    state.busy=false;
+    if(error){state.merr='사진 기록을 지우지 못했어요: '+error.message;render();return}
+    if(state.photos[s.id])state.photos[s.id]=state.photos[s.id].filter(x=>x.id!==v);
+    try{if(oldPath)delete state.pUrl[oldPath]}catch(e){}
+    if(state.pview===v)state.pview=null;
+    state.confirmPdel='';state.merr='';state.rmsg='사진을 지웠어요.';render();return;
+  }
+  if(a==='ph-nodel'){state.confirmPdel='';render();return}
+  if(a==='ph-noclear'){state.confirmPclr='';render();return}
+
   if(a==='bg'){if(e.target!==t)return;closeModal();return}
   if(a==='x'){closeModal();return}
   if(a==='tab'){state.tab=v;render();return}
@@ -850,8 +1126,9 @@ document.addEventListener('click',async e=>{
     if(!name){state.merr='그룹 이름을 입력해 주세요.';render();return}
     if(en0<=st0){state.merr='종료일이 시작일보다 늦어야 해요.';render();return}
     const weeks=autoWeeks(st0,en0,tot),code=Math.random().toString(36).slice(2,8).toUpperCase();
+    const enR=!!($('n-rec')&&$('n-rec').checked),enP=!!($('n-photo')&&$('n-photo').checked);
     const{data:ns,error}=await sb.from('studies').insert({
-      name,book:$('n2').value.trim()||'교재 미정',start_date:st0,end_date:en0,total_lessons:tot,leader_id:state.user.id,invite_code:code,weeks
+      name,book:$('n2').value.trim()||'교재 미정',start_date:st0,end_date:en0,total_lessons:tot,leader_id:state.user.id,invite_code:code,weeks,enable_recording:enR,enable_photo:enP
     }).select().single();
     if(error){state.merr='생성 실패: '+error.message;render();return}
     if(role!=='manager'){
@@ -902,11 +1179,13 @@ document.addEventListener('click',async e=>{
     state.busy=true;state.merr='';render();
     const paths=(state.recs[s.id]||[]).filter(r=>r.storage_path).map(r=>r.storage_path);
     if(paths.length){try{await sb.storage.from('study-recordings').remove(paths)}catch(e){}}
+    const ppaths=(state.photos[s.id]||[]).filter(p=>p.storage_path).map(p=>p.storage_path);
+    if(ppaths.length){try{await sb.storage.from('study-photos').remove(ppaths)}catch(e){}}
     const{data:gone,error}=await sb.from('studies').delete().eq('id',s.id).select('id');
     state.busy=false;
     if(error||!gone||!gone.length){state.merr='삭제하지 못했어요: '+(error?error.message:'권한이 없어요. 스터디를 만든 사람만 삭제할 수 있어요.');render();return}
     state.studies=state.studies.filter(x=>x.id!==s.id);
-    delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];delete state.recs[s.id];
+    delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];delete state.recs[s.id];delete state.photos[s.id];
     try{localStorage.removeItem(fbcKey(s))}catch(e){}
     const next=state.studies[0];
     state.sid=next?next.id:'';
@@ -936,6 +1215,15 @@ document.addEventListener('change',async e=>{
     R.busy=false;render();return;
   }
   if(t.id==='sel'){state.sid=t.value;localStorage.setItem('hj_sid',t.value);render();return}
+  if(t.id==='ph-file'){
+    const f=t.files&&t.files[0];
+    if(!f){return}
+    await phPick(f);
+    t.value='';
+    return;
+  }
+  if(t.id==='ph-w'){if(state.ph)state.ph.week=t.value?+t.value:null;return}
+  if(t.id==='ph-c'){if(state.ph)state.ph.caption=t.value;return}
   if(t.id==='del-ok'){if(state.modal&&state.modal.t==='del'){state.modal.ok=t.checked;render()}return}
   if(t.dataset.a==='wf'||t.dataset.a==='sf'){
     const s=cur(),k=t.dataset.f;if(!isL(s)||!t.value)return;

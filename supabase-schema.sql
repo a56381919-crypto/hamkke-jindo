@@ -340,3 +340,105 @@ create policy "recordings_delete_own_or_leader" on public.study_recordings
 
 grant all on table public.study_recordings to authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
+
+-- 7. 스터디 기능 켜고 끄기 + 📷 사진 인증 (Photo verification)
+--    study_photos 의 사진 파일은 Storage 버킷 study-photos 에 {study_id}/{user_id}/{filename} 규칙으로 저장한다.
+
+-- 7-1. 스터디별 기능 스위치 (기존 스터디는 녹음 켜짐 / 사진 꺼짐으로 시작)
+alter table public.studies add column if not exists enable_recording boolean not null default true;
+alter table public.studies add column if not exists enable_photo boolean not null default false;
+
+-- 리더가 스위치를 바꿀 수 있도록 UPDATE 정책/권한 확인
+drop policy if exists "studies_update_leader" on public.studies;
+create policy "studies_update_leader" on public.studies
+  for update to authenticated
+  using (leader_id = auth.uid())
+  with check (leader_id = auth.uid());
+
+grant select, insert, update, delete on public.studies to authenticated;
+
+-- 7-2. Storage 버킷 study-photos (비공개, 10MB, 이미지)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('study-photos','study-photos', false, 10485760,
+  array['image/jpeg','image/png','image/webp','image/heic','image/heif'])
+on conflict (id) do update
+  set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.ph_path_study(p_name text)
+returns uuid language sql immutable as $$
+  select case when split_part(p_name,'/',1) ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+              then split_part(p_name,'/',1)::uuid end;
+$$;
+
+create or replace function public.ph_path_user(p_name text)
+returns uuid language sql immutable as $$
+  select case when split_part(p_name,'/',2) ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+              then split_part(p_name,'/',2)::uuid end;
+$$;
+
+drop policy if exists "photos_insert_own_folder" on storage.objects;
+create policy "photos_insert_own_folder" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'study-photos'
+    and public.ph_path_user(name) = auth.uid()
+    and public.is_study_member(public.ph_path_study(name))
+  );
+
+drop policy if exists "photos_select_owner_or_leader" on storage.objects;
+create policy "photos_select_owner_or_leader" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'study-photos'
+    and (public.ph_path_user(name) = auth.uid() or public.is_study_leader(public.ph_path_study(name)))
+  );
+
+drop policy if exists "photos_delete_owner_or_leader" on storage.objects;
+create policy "photos_delete_owner_or_leader" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'study-photos'
+    and (public.ph_path_user(name) = auth.uid() or public.is_study_leader(public.ph_path_study(name)))
+  );
+
+-- 7-3. 사진 인증 기록 테이블
+create table if not exists public.study_photos (
+  id uuid primary key default gen_random_uuid(),
+  study_id uuid not null references public.studies(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  week_num int check (week_num is null or week_num > 0),
+  caption text not null default '',
+  storage_path text,
+  file_size bigint not null default 0,
+  is_checked boolean not null default false,
+  cleared_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists study_photos_study_idx on public.study_photos (study_id, created_at desc);
+create index if not exists study_photos_user_idx on public.study_photos (user_id, created_at desc);
+
+alter table public.study_photos enable row level security;
+
+drop policy if exists "photos_select_own_or_class" on public.study_photos;
+create policy "photos_select_own_or_class" on public.study_photos
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_study_leader_or_member(study_id));
+
+drop policy if exists "photos_insert_own" on public.study_photos;
+create policy "photos_insert_own" on public.study_photos
+  for insert to authenticated
+  with check (user_id = auth.uid() and public.is_study_leader_or_member(study_id));
+
+drop policy if exists "photos_update_by_leader" on public.study_photos;
+create policy "photos_update_by_leader" on public.study_photos
+  for update to authenticated
+  using (public.is_study_leader(study_id))
+  with check (public.is_study_leader(study_id));
+
+drop policy if exists "photos_delete_own_or_leader" on public.study_photos;
+create policy "photos_delete_own_or_leader" on public.study_photos
+  for delete to authenticated
+  using (user_id = auth.uid() or public.is_study_leader(study_id));
+
+grant all on table public.study_photos to authenticated;
