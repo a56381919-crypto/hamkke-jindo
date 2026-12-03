@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="함께진도">
+<meta name="theme-color" content="#5b8c5a">
+<link rel="manifest" href="/manifest.json">
+<title>함께진도</title>
+<style>
+:root{--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#6b7766;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#a9b5a2;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#a9b5a2;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.5;padding-top:env(safe-area-inset-top,0px)}
+.wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom,0px))}
+@media(min-width:860px){.wrap{max-width:980px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.tabs{max-width:980px;margin:0 auto;left:0;right:0;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.sub{color:var(--sub);font-size:14px}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button{border:0;border-radius:12px;padding:10px 14px;background:var(--g);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.ghost{background:var(--gl);color:var(--ink)}button.warn{background:var(--wl);color:var(--ink)}
+select,input,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
+.bar{height:14px;background:var(--gl);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.tabs button{flex:1;background:none;color:var(--sub);border-radius:0;padding:10px 4px;font-size:14px}.tabs button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700}
+.b-앞섬{background:var(--bl);color:var(--bk)}.b-정상{background:var(--gl);color:var(--g)}.b-지연{background:var(--wl);color:var(--warn)}.b-리더{background:var(--g);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.chip{background:var(--card);border:2px solid var(--line);color:var(--ink);padding:10px 0;border-radius:12px}
+.chip.t{border-color:var(--g)}.chip.d{background:var(--g);border-color:var(--g);color:#fff}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto}
+.fi{padding:8px 0;border-top:1px solid var(--line)}.fi:first-child{border:0}
+.tw{overflow-x:auto}.mt{border-collapse:collapse;width:100%;font-size:14px;text-align:center}.mt th,.mt td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.mt .nm{position:sticky;left:0;background:var(--card);text-align:left;font-weight:700}.mt th.cw{background:var(--gl)}.mt td.f{background:var(--gl);color:var(--g);font-weight:700}.mt td.p{background:var(--bl);color:var(--bk);font-weight:700}.mt td.z{background:var(--wl);color:var(--warn);font-weight:700}.mt tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+.err{color:var(--warn);font-size:14px;margin-top:8px;font-weight:700}
+.center{text-align:center;padding:36px 16px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card center">🌿 불러오는 중...</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://nwvnwhucpfjuplectnij.supabase.co';
+const SUPABASE_KEY='sb_publishable_1snNCEs1KBLpdw14axVf1A_Jt8DvC8x';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const add=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const T=ymd(new Date()),md=s=>+s.slice(5,7)+'/'+ +s.slice(8);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ORIG=document.documentElement.getAttribute('data-theme');
+const PAL={green:['초록','#5b8c5a','#e3eed9','#7fb37e','#33472f'],sky:['하늘','#3f86b5','#dcebf5','#7db9e0','#243f52'],pink:['분홍','#c9607f','#f8e1e8','#e58fa9','#4d2f39'],purple:['보라','#7a62b8','#e8e2f5','#a995dd','#3a3156'],brown:['갈색','#8a6a43','#efe5d6','#c4a477','#44382a']};
+const MK=['✓','★','♥','🌸','🍀','🐻'];
+
+let state={
+  loading:true,
+  user:null,
+  profile:null,
+  profiles:{},
+  studies:[],
+  members:{},
+  done:{},
+  authMode:'login',
+  authErr:'',
+  tab:'home',
+  modal:null,
+  sid:localStorage.getItem('hj_sid')||'',
+  msg:'',
+  merr:'',
+  busy:false,
+  pendingJoin:new URLSearchParams(location.search).get('join')||''
+};
+
+const nameOf=uid=>(state.profiles[uid]&&state.profiles[uid].display_name)||'참여자';
+const pf=()=>(state.profile&&state.profile.prefs)||{};
+const ck=()=>pf().m||'✓';
+
+function applyPf(){
+  const p=pf(),r=document.documentElement,t=p.t||'auto';
+  if(t==='auto'){ORIG?r.setAttribute('data-theme',ORIG):r.removeAttribute('data-theme')}else r.setAttribute('data-theme',t);
+  const dk=t==='dark'||(t==='auto'&&(ORIG==='dark'||(ORIG!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))),c=PAL[p.c]||PAL.green;
+  r.style.setProperty('--g',dk?c[3]:c[1]);r.style.setProperty('--gl',dk?c[4]:c[2]);
+}
+
+function autoWeeks(st,en,tot){
+  const days=Math.max(1,Math.round((new Date(en+'T00:00:00')-new Date(st+'T00:00:00'))/864e5)+1);
+  const n=Math.max(1,Math.min(tot,Math.ceil(days/7))),w=[];
+  for(let i=0;i<n;i++){
+    const s0=add(st,i*7);
+    w.push({a:Math.floor(i*tot/n)+1,b:Math.floor((i+1)*tot/n),s:s0,e:i===n-1&&en>s0?en:add(s0,6)});
+  }
+  return w;
+}
+
+const cur=()=>state.studies.find(s=>s.id===state.sid)||state.studies[0];
+const isL=s=>s&&state.user&&s.leader_id===state.user.id;
+const wr=(s,i)=>[s.weeks[i].s,s.weeks[i].e];
+function curWeek(s){let r=-1;(s.weeks||[]).forEach((w,i)=>{if(w.s<=T)r=i});return r}
+function stat(s,uid){
+  const d=(state.done[s.id]&&state.done[s.id][uid])||{};
+  const n=Object.keys(d).length,pct=Math.round(n/s.total_lessons*100),w=curWeek(s);
+  const exp=w<0?0:s.weeks[w].b,must=w>0?s.weeks[w-1].b:0;
+  const label=n>exp?'앞섬':n>=must?'정상':'지연';
+  let wk=0;if(w>=0){const[a,b]=wr(s,w);wk=Object.values(d).filter(x=>x.done_date>=a&&x.done_date<=b).length}
+  return{n,pct,exp,must,label,wk,w};
+}
+const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+
+function normEmail(raw){
+  const v=raw.trim().toLowerCase();
+  if(!v)return'';
+  return v.includes('@')?v:`${v.replace(/[^a-z0-9._-]/g,'')}@hamkke.app`;
+}
+
+async function ensureProfile(user,fallbackName){
+  const{data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+  if(data)return data;
+  const dn=(fallbackName||(user.user_metadata&&user.user_metadata.display_name)||user.email.split('@')[0]||'학습자').trim();
+  const{data:ins,error}=await sb.from('profiles').upsert({id:user.id,display_name:dn,prefs:{}}).select().single();
+  if(error)throw error;
+  return ins;
+}
+
+async function loadAll(){
+  if(!state.user){state.loading=false;render();return}
+  state.loading=true;render();
+  try{
+    state.profile=await ensureProfile(state.user);
+    if(state.pendingJoin){
+      const code=state.pendingJoin;state.pendingJoin='';
+      history.replaceState(null,'',location.pathname);
+      const{data:jr}=await sb.rpc('join_study_by_code',{p_code:code});
+      if(jr&&jr.ok){state.sid=jr.study_id;localStorage.setItem('hj_sid',jr.study_id);state.msg=`'${jr.name}'에 참여했어요!`}
+    }
+    const{data:studies,error:se}=await sb.from('studies').select('*').order('created_at',{ascending:true});
+    if(se)throw se;
+    state.studies=studies||[];
+    const ids=state.studies.map(s=>s.id);
+    state.members={};state.done={};state.profiles={[state.user.id]:state.profile};
+    if(ids.length){
+      const[{data:mems},{data:comps}]=await Promise.all([
+        sb.from('study_members').select('*').in('study_id',ids),
+        sb.from('completions').select('*').in('study_id',ids)
+      ]);
+      const uids=new Set([state.user.id]);
+      (mems||[]).forEach(m=>{
+        if(!state.members[m.study_id])state.members[m.study_id]=[];
+        state.members[m.study_id].push(m.user_id);
+        uids.add(m.user_id);
+      });
+      (comps||[]).forEach(c=>{
+        if(!state.done[c.study_id])state.done[c.study_id]={};
+        if(!state.done[c.study_id][c.user_id])state.done[c.study_id][c.user_id]={};
+        state.done[c.study_id][c.user_id][c.lesson_num]=c;
+      });
+      const{data:profs}=await sb.from('profiles').select('*').in('id',[...uids]);
+      (profs||[]).forEach(p=>{state.profiles[p.id]=p});
+    }
+  }catch(err){
+    state.msg='데이터를 불러오는 중 문제가 생겼어요: '+(err.message||err);
+  }finally{
+    state.loading=false;render();
+  }
+}
+
+function renderAuth(){
+  const isUp=state.authMode==='signup';
+  return`<div class="row sp"><h1>🌿 함께진도</h1></div>
+  <div class="card">
+    <h2>${isUp?'처음 오셨나요? 가입하기':'로그인'}</h2>
+    <div class="sub">이메일이 없어도 영문 아이디(예: minjun1)만으로 가입할 수 있어요!</div>
+    ${isUp?`<label>이름 (친구들에게 보일 이름)</label><input id="a-name" placeholder="예: 민준">`:''}
+    <label>아이디 또는 이메일</label><input id="a-id" autocomplete="username" placeholder="예: minjun1 또는 email@example.com">
+    <label>비밀번호 (6자리 이상)</label><input id="a-pw" type="password" autocomplete="${isUp?'new-password':'current-password'}" placeholder="6자리 이상 입력">
+    ${state.authErr?`<div class="err">${esc(state.authErr)}</div>`:''}
+    <div class="row" style="margin-top:14px">
+      <button data-a="auth-go" ${state.busy?'disabled':''}>${state.busy?'처리 중...':(isUp?'가입하고 시작하기':'로그인')}</button>
+      <button class="ghost" data-a="auth-toggle">${isUp?'이미 계정이 있어요':'새로 가입할래요'}</button>
+    </div>
+  </div>`;
+}
+
+function chk(s,i){
+  const w=s.weeks[i],m=[];
+  if(w.a>w.b)m.push('시작 강이 끝 강보다 커요');
+  if(w.s>w.e)m.push('시작일이 종료일보다 늦어요');
+  if(i>0&&w.a!==s.weeks[i-1].b+1)m.push('앞 주차 강의와 이어지지 않아요');
+  if(i===s.weeks.length-1){
+    if(w.b!==s.total_lessons)m.push(`마지막 강이 전체 ${s.total_lessons}강과 달라요`);
+    if(w.e!==s.end_date)m.push('마지막 종료일이 스터디 종료일과 달라요');
+  }
+  return m.length?`<div class="sub" style="color:var(--warn)">⚠ ${m.join(' · ')}</div>`:'';
+}
+
+function home(s){
+  const uid=state.user.id,st=stat(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
+  let h=`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
+  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${s.total_lessons}강 완료${st.w>=0?` · 이번 주 목표 ${s.weeks[st.w].a}~${s.weeks[st.w].b}강`:' · 아직 시작 전이에요'}</div></div>
+  <div class="sub" style="margin:0 4px 8px">강의 번호를 눌러 완료하고 소감을 남겨요. (초록 테두리 = 이번 주 목표)</div><div class="cols">`;
+  (s.weeks||[]).forEach((w,i)=>{
+    const[a,b]=wr(s,i);let c='';
+    for(let n=w.a;n<=w.b;n++)c+=`<button class="chip ${d[n]?'d':''} ${i===st.w?'t':''}" data-a="les" data-v="${n}">${d[n]?ck()+' ':''}${n}</button>`;
+    h+=`<div class="card"><b>${i+1}주차</b> <span class="sub">${md(a)}~${md(b)} · ${w.a}~${w.b}강</span><div class="grid" style="margin-top:8px">${c}</div></div>`;
+  });
+  return h+'</div>';
+}
+
+function plan(s,lead){
+  const f=(v,i,k,t)=>`<input type="${t}" value="${v}" data-a="wf" data-f="${k}" data-v="${i}">`;
+  let h=`<div class="card"><h2>학습 계획</h2><div class="sub">${lead?'리더만 바꿀 수 있어요. 바꾸면 바로 저장되고, 참여자의 완료 기록은 그대로 남아요.':'리더가 정한 계획이에요. (보기만 가능)'}</div></div>`;
+  if(!lead)return h+`<div class="card">`+(s.weeks||[]).map((w,i)=>`<div class="fi"><b>${i+1}주차</b> ${md(w.s)}~${md(w.e)} · <b>${w.a}~${w.b}강</b></div>`).join('')+`</div>`;
+  h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 강의 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div><div class="sub" style="margin-top:6px">기간과 강의 수에 맞춰 주차를 새로 나눠요.</div></div>
+  <div class="card"><h2>일정 한꺼번에 밀기</h2><div class="sub">일정이 바뀌었을 때 쓰세요. 날짜만 움직이고 강의 범위는 그대로예요.</div><label>이 주차부터 끝까지</label><select id="shw">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
+  s.weeks.forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row"><div style="flex:1"><label>시작일</label>${f(w.s,i,'s','date')}</div><div style="flex:1"><label>종료일</label>${f(w.e,i,'e','date')}</div></div><div class="row"><div style="flex:1"><label>시작 강</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 강</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i)}</div>`});
+  return h+`<button data-a="padd">+ 주차 추가</button>`;
+}
+
+function matrix(s,mem){
+  const cw=curWeek(s),rows=mem.map(uid=>({uid,...stat(s,uid)})),cnt=w=>Math.max(0,w.b-w.a+1);
+  const got=(uid,w)=>{const d=(state.done[s.id]&&state.done[s.id][uid])||{};let n=0;for(let k=w.a;k<=w.b;k++)if(d[k])n++;return n};
+  let h=`<div class="card"><h2>전체 현황표</h2><div class="sub" style="margin-bottom:8px">칸의 숫자 = 완료한 강 / 그 주 목표 강 (좌우로 밀어 보세요)</div><div class="tw"><table class="mt"><thead><tr><th class="nm">이름</th><th>진도</th><th>상태</th>${s.weeks.map((w,i)=>`<th class="${i===cw?'cw':''}">${i+1}주<br><span class="sub">${w.a}~${w.b}</span></th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(r=>{h+=`<tr><td class="nm">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</td><td><b>${r.pct}%</b></td><td><span class="badge b-${r.label}">${r.label}</span></td>${s.weeks.map(w=>{const n=got(r.uid,w),t=cnt(w),c=t&&n>=t?'f':n>0?'p':w.s<=T?'z':'';return`<td class="${c}">${n}/${t}</td>`}).join('')}</tr>`});
+  const avg=Math.round(rows.reduce((a,r)=>a+r.pct,0)/(rows.length||1));
+  h+=`</tbody><tfoot><tr><td class="nm">전체</td><td>${avg}%</td><td></td>${s.weeks.map(w=>`<td>${mem.filter(uid=>cnt(w)&&got(uid,w)>=cnt(w)).length}명 완료</td>`).join('')}</tr></tfoot></table></div><div class="row" style="margin-top:10px;gap:6px"><span class="badge b-정상">전부 완료</span><span class="badge b-앞섬">일부 완료</span><span class="badge b-지연">아직 0강</span></div></div>`;
+  return h;
+}
+
+function status(s,lead){
+  const mem=state.members[s.id]||[state.user.id];
+  const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
+  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 리더 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div>`:''}`;
+  rows.forEach(r=>{h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="badge b-${r.label}">${r.label}</span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료</div></div>`});
+  h+=`</div><div class="card"><h2>최근 인증</h2>`;
+  const feed=[];
+  mem.forEach(uid=>Object.entries((state.done[s.id]&&state.done[s.id][uid])||{}).forEach(([n,x])=>feed.push({uid,n,...x})));
+  feed.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,10).forEach(f=>{
+    h+=`<div class="fi"><b>${esc(nameOf(f.uid))}</b> · ${f.n}강 완료 <span class="sub">${md(f.done_date)}</span><div class="sub">💬 ${esc(f.note||'(소감 없음)')}</div></div>`;
+  });
+  return h+(feed.length?'':'<div class="sub">아직 인증이 없어요.</div>')+'</div></div>';
+}
+
+function skinUI(){
+  const p=pf(),c0=p.c||'green',m0=p.m||'✓',t0=p.t||'auto';
+  return`<h2>🎨 내 화면 꾸미기</h2><div class="sub">내 화면에만 적용돼요. 다른 사람 화면은 그대로예요.</div>
+  <label>색깔</label><div class="row">${Object.entries(PAL).map(([k,c])=>`<button data-a="pc" data-v="${k}" title="${c[0]}" style="width:48px;height:48px;padding:0;border-radius:50%;background:${c[1]};${k===c0?'outline:3px solid var(--ink);outline-offset:2px':''}"></button>`).join('')}</div>
+  <label>완료 표시</label><div class="row">${MK.map(k=>`<button class="ghost" data-a="pm" data-v="${k}" style="font-size:20px;${k===m0?'outline:3px solid var(--g)':''}">${k}</button>`).join('')}</div>
+  <label>화면 밝기</label><div class="row">${[['auto','자동'],['light','밝게'],['dark','어둡게']].map(([k,n])=>`<button class="ghost" data-a="pt" data-v="${k}" style="${k===t0?'outline:3px solid var(--g)':''}">${n}</button>`).join('')}</div>
+  <div class="card" style="margin-top:14px"><div class="row sp"><b>미리보기</b><span class="badge b-정상">정상</span></div><div class="bar" style="margin:8px 0"><i style="width:60%"></i></div><span class="chip d" style="display:inline-block;padding:8px 18px">${m0} 7</span></div>
+  <div class="row"><button data-a="x">완료</button><button class="warn" data-a="prst">처음 모양으로</button></div>`;
+}
+
+function modal(s){
+  const m=state.modal;if(!m)return'';let b='';
+  const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
+  if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
+  else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
+  else if(m.t==='inv')b=`<h2>초대 링크 & 코드</h2><div class="sub">이 링크를 아이들에게 보내면 가입 후 바로 들어올 수 있어요. (초대 코드: <b>${esc(s.invite_code)}</b>)</div><input id="inv-url" readonly value="${location.origin}/?join=${esc(s.invite_code)}" style="margin-top:8px"><div class="row" style="margin-top:14px"><button data-a="copy">링크 복사</button><button class="ghost" data-a="x">닫기</button></div>`;
+  else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 강의 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
+  else if(m.t==='skin')b=skinUI();
+  else if(m.t==='les'){
+    const x=((state.done[s.id]&&state.done[s.id][state.user.id])||{})[m.n];
+    b=x?`<h2>${m.n}강 · 완료함 ${ck()}</h2><div class="sub">완료일 ${x.done_date}</div><div style="margin:8px 0">💬 ${esc(x.note||'(소감 없음)')}</div><div class="row"><button class="warn" data-a="undo">완료 취소</button><button class="ghost" data-a="x">닫기</button></div>`
+      :`<h2>${m.n}강 학습 인증</h2><label>오늘의 짧은 소감</label><textarea id="nt" rows="3" maxlength="100" placeholder="한 줄이면 충분해요"></textarea><div class="row" style="margin-top:12px"><button data-a="done">완료했어요</button><button class="ghost" data-a="x">닫기</button></div>`;
+  }
+  return`<div class="ov" data-a="bg"><div class="sheet">${b}</div></div>`;
+}
+
+function render(){
+  applyPf();
+  const A=document.getElementById('app');
+  if(state.loading){A.innerHTML='<div class="card center">🌿 불러오는 중...</div>';return}
+  if(!state.user){A.innerHTML=renderAuth();return}
+  const s=cur(),mem=s?(state.members[s.id]||[state.user.id]):[];
+  let h=`<div class="row sp"><h1>🌿 함께진도</h1><div class="row"><button class="ghost" data-a="refresh" title="새로고침">🔄</button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
+  h+=`<div class="sub" style="margin:-4px 0 10px">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
+  if(!s){
+    h+=`<div class="card"><p>아직 참여 중인 스터디가 없어요.</p><div class="row"><button data-a="m-new">+ 새 스터디 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
+  }else{
+    state.sid=s.id;localStorage.setItem('hj_sid',s.id);
+    const lead=isL(s);
+    h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 스터디</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
+    <div class="card"><div class="row sp"><h2 style="margin:0">${esc(s.name)}</h2>${lead?'<span class="badge b-리더">리더</span>':''}</div>
+    <div class="sub">📖 ${esc(s.book)}<br>🗓 ${s.start_date} ~ ${s.end_date} · 참여자 ${mem.length}명</div></div>`;
+    if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
+    if(state.tab==='home')h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
+    h+=`<div class="tabs">${[['home','🏠','내 진도'],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']].map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
+  }
+  if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
+  h+=modal(s);
+  A.innerHTML=h;
+}
+
+const $=id=>document.getElementById(id);
+
+async function saveWeeks(s){
+  const{error}=await sb.from('studies').update({start_date:s.start_date,end_date:s.end_date,total_lessons:s.total_lessons,weeks:s.weeks}).eq('id',s.id);
+  if(error)state.msg='저장 실패: '+error.message;
+}
+
+async function savePrefs(nextPrefs){
+  state.profile.prefs=nextPrefs;
+  render();
+  await sb.from('profiles').update({prefs:nextPrefs}).eq('id',state.user.id);
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;
+  const a=t.dataset.a,v=t.dataset.v,s=cur();
+
+  if(a==='auth-toggle'){state.authMode=state.authMode==='login'?'signup':'login';state.authErr='';render();return}
+  if(a==='auth-go'){
+    const email=normEmail($('a-id').value),pw=$('a-pw').value;
+    if(!email||pw.length<6){state.authErr='아이디(이메일)와 6자리 이상 비밀번호를 입력해 주세요.';render();return}
+    state.busy=true;state.authErr='';render();
+    try{
+      if(state.authMode==='signup'){
+        const dn=($('a-name').value||'').trim()||$('a-id').value.trim().split('@')[0];
+        const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{display_name:dn}}});
+        if(error)throw error;
+        state.user=data.user;
+        await ensureProfile(data.user,dn);
+      }else{
+        const{data,error}=await sb.auth.signInWithPassword({email,password:pw});
+        if(error)throw error;
+        state.user=data.user;
+      }
+      state.busy=false;
+      await loadAll();
+    }catch(err){
+      state.busy=false;
+      state.authErr=err.message==='Invalid login credentials'?'아이디 또는 비밀번호가 맞지 않아요.':(err.message||'로그인에 실패했어요.');
+      render();
+    }
+    return;
+  }
+  if(a==='logout'){await sb.auth.signOut();state.user=null;state.studies=[];render();return}
+  if(a==='refresh'){await loadAll();return}
+
+  if(a==='bg'){if(e.target!==t)return;state.modal=null;state.merr='';render();return}
+  if(a==='x'){state.modal=null;state.merr='';render();return}
+  if(a==='tab'){state.tab=v;render();return}
+  if(a.startsWith('m-')){state.modal={t:a.slice(2)};state.merr='';render();return}
+  if(a==='les'){state.modal={t:'les',n:+v};state.merr='';render();return}
+
+  if(a==='done'){
+    const n=state.modal.n,note=$('nt').value.trim();
+    const row={study_id:s.id,user_id:state.user.id,lesson_num:n,done_date:T,note};
+    const{data,error}=await sb.from('completions').upsert(row).select().single();
+    if(error){state.merr='저장 실패: '+error.message;render();return}
+    if(!state.done[s.id])state.done[s.id]={};
+    if(!state.done[s.id][state.user.id])state.done[s.id][state.user.id]={};
+    state.done[s.id][state.user.id][n]=data;
+    state.modal=null;state.msg=`🎉 ${n}강 완료! 수고했어요.`;render();return;
+  }
+  if(a==='undo'){
+    const n=state.modal.n;
+    const{error}=await sb.from('completions').delete().eq('study_id',s.id).eq('user_id',state.user.id).eq('lesson_num',n);
+    if(error){state.merr='취소 실패: '+error.message;render();return}
+    if(state.done[s.id]&&state.done[s.id][state.user.id])delete state.done[s.id][state.user.id][n];
+    state.modal=null;render();return;
+  }
+
+  if(a==='pc'||a==='pm'||a==='pt'||a==='prst'){
+    if(a==='prst'){await savePrefs({});return}
+    const next={...pf()};next[a==='pc'?'c':a==='pm'?'m':'t']=v;
+    await savePrefs(next);return;
+  }
+
+  if(a==='copy'){
+    const url=location.origin+'/?join='+s.invite_code;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).catch(()=>{});
+    }else{
+      const el=$('inv-url');if(el){el.select();document.execCommand('copy')}
+    }
+    state.modal=null;state.msg='초대 링크를 복사했어요.';render();return;
+  }
+
+  if(a==='create'){
+    const name=$('n1').value.trim(),tot=+$('n5').value||10,st0=$('n3').value||T,en0=$('n4').value||add(T,55);
+    if(!name){state.merr='그룹 이름을 입력해 주세요.';render();return}
+    if(en0<=st0){state.merr='종료일이 시작일보다 늦어야 해요.';render();return}
+    const weeks=autoWeeks(st0,en0,tot),code=Math.random().toString(36).slice(2,8).toUpperCase();
+    const{data:ns,error}=await sb.from('studies').insert({
+      name,book:$('n2').value.trim()||'교재 미정',start_date:st0,end_date:en0,total_lessons:tot,leader_id:state.user.id,invite_code:code,weeks
+    }).select().single();
+    if(error){state.merr='생성 실패: '+error.message;render();return}
+    await sb.from('study_members').insert({study_id:ns.id,user_id:state.user.id});
+    state.sid=ns.id;localStorage.setItem('hj_sid',ns.id);state.tab='home';state.modal=null;state.merr='';
+    state.msg='스터디가 만들어졌어요! 초대 링크로 아이들을 불러 보세요.';
+    await loadAll();return;
+  }
+
+  if(a==='join'){
+    const raw=$('jc').value.trim();
+    const code=(raw.includes('join=')?raw.split('join=').pop().split('&')[0]:raw.split('/').pop()).trim().toUpperCase();
+    if(!code){state.merr='초대 코드를 입력해 주세요.';render();return}
+    const{data:jr,error}=await sb.rpc('join_study_by_code',{p_code:code});
+    if(error||!jr||!jr.ok){state.merr=(jr&&jr.error)||'코드를 찾을 수 없어요.';render();return}
+    state.sid=jr.study_id;localStorage.setItem('hj_sid',jr.study_id);state.modal=null;state.merr='';
+    state.msg=`'${jr.name}'에 참여했어요!`;
+    await loadAll();return;
+  }
+
+  if(a==='padd'){
+    if(!isL(s))return;
+    const l=s.weeks[s.weeks.length-1],a2=Math.min(s.total_lessons,l.b+1),st=add(l.e,1);
+    s.weeks.push({a:a2,b:Math.min(s.total_lessons,a2+4),s:st,e:add(st,6)});s.end_date=add(st,6);
+    await saveWeeks(s);render();return;
+  }
+  if(a==='shift'){
+    if(!isL(s))return;
+    const d=(+$('shd').value||0)*+v,from=+$('shw').value;
+    s.weeks.forEach((w,i)=>{if(i>=from){w.s=add(w.s,d);w.e=add(w.e,d)}});
+    if(from===0)s.start_date=s.weeks[0].s;
+    s.end_date=s.weeks[s.weeks.length-1].e;
+    state.msg=`${from+1}주차부터 ${Math.abs(d)}일 ${d>0?'미뤘':'당겼'}어요.`;
+    await saveWeeks(s);render();return;
+  }
+  if(a==='auto-ok'){
+    if(!isL(s))return;
+    s.weeks=autoWeeks(s.start_date,s.end_date,s.total_lessons);
+    state.modal=null;state.msg='주차를 새로 나눴어요.';
+    await saveWeeks(s);render();return;
+  }
+  if(a==='pdel'){
+    if(!isL(s)||s.weeks.length<2)return;
+    s.weeks.splice(+v,1);s.end_date=s.weeks[s.weeks.length-1].e;
+    await saveWeeks(s);render();return;
+  }
+});
+
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='sel'){state.sid=t.value;localStorage.setItem('hj_sid',t.value);render();return}
+  if(t.dataset.a==='wf'||t.dataset.a==='sf'){
+    const s=cur(),k=t.dataset.f;if(!isL(s)||!t.value)return;
+    if(t.dataset.a==='wf')s.weeks[+t.dataset.v][k]=(k==='a'||k==='b')?Math.max(1,Math.min(s.total_lessons,+t.value||1)):t.value;
+    else s[k]=k==='total_lessons'?Math.max(1,+t.value):t.value;
+    await saveWeeks(s);render();
+  }
+});
+
+(async()=>{
+  const{data:{session}}=await sb.auth.getSession();
+  state.user=session?session.user:null;
+  await loadAll();
+})();
+</script>
+</body>
+</html>

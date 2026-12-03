@@ -1,0 +1,16 @@
+{
+  "name": "함께진도",
+  "short_name": "함께진도",
+  "description": "아이들과 함께하는 스터디 진도 체크 앱",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf7ec",
+  "theme_color": "#5b8c5a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%235b8c5a'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E🌿%3C/text%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}

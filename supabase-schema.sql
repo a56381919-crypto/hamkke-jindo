@@ -1,0 +1,164 @@
+-- 함께진도 (Hamkke Jindo) Supabase Schema
+-- Run this in Supabase SQL Editor
+
+-- 1. Profiles (닉네임/이름)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null,
+  prefs jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "profiles_select_all" on public.profiles;
+create policy "profiles_select_all" on public.profiles
+  for select to authenticated using (true);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles
+  for insert to authenticated with check (auth.uid() = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles
+  for update to authenticated using (auth.uid() = id);
+
+-- 2. Studies (스터디 그룹)
+create table if not exists public.studies (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  book text not null default '교재 미정',
+  start_date date not null,
+  end_date date not null,
+  total_lessons int not null check (total_lessons > 0),
+  leader_id uuid not null references auth.users(id) on delete cascade,
+  invite_code text unique not null,
+  weeks jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- 3. Study Members (참여자)
+create table if not exists public.study_members (
+  study_id uuid not null references public.studies(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (study_id, user_id)
+);
+
+-- 4. Completions (강의 완료 및 소감)
+create table if not exists public.completions (
+  study_id uuid not null references public.studies(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  lesson_num int not null check (lesson_num > 0),
+  done_date date not null,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (study_id, user_id, lesson_num)
+);
+
+-- Enable RLS
+alter table public.studies enable row level security;
+alter table public.study_members enable row level security;
+alter table public.completions enable row level security;
+
+-- Helper: check membership without RLS recursion
+create or replace function public.is_study_member(p_study_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.study_members
+    where study_id = p_study_id and user_id = auth.uid()
+  );
+$$;
+
+-- Studies policies
+drop policy if exists "studies_select_member" on public.studies;
+create policy "studies_select_member" on public.studies
+  for select to authenticated
+  using (leader_id = auth.uid() or public.is_study_member(id));
+
+drop policy if exists "studies_insert_leader" on public.studies;
+create policy "studies_insert_leader" on public.studies
+  for insert to authenticated
+  with check (leader_id = auth.uid());
+
+drop policy if exists "studies_update_leader" on public.studies;
+create policy "studies_update_leader" on public.studies
+  for update to authenticated
+  using (leader_id = auth.uid());
+
+drop policy if exists "studies_delete_leader" on public.studies;
+create policy "studies_delete_leader" on public.studies
+  for delete to authenticated
+  using (leader_id = auth.uid());
+
+-- Study members policies
+drop policy if exists "members_select_same_study" on public.study_members;
+create policy "members_select_same_study" on public.study_members
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_study_member(study_id));
+
+drop policy if exists "members_insert_self" on public.study_members;
+create policy "members_insert_self" on public.study_members
+  for insert to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "members_delete_self" on public.study_members;
+create policy "members_delete_self" on public.study_members
+  for delete to authenticated
+  using (user_id = auth.uid());
+
+-- Completions policies
+drop policy if exists "completions_select_member" on public.completions;
+create policy "completions_select_member" on public.completions
+  for select to authenticated
+  using (public.is_study_member(study_id));
+
+drop policy if exists "completions_insert_own" on public.completions;
+create policy "completions_insert_own" on public.completions
+  for insert to authenticated
+  with check (user_id = auth.uid() and public.is_study_member(study_id));
+
+drop policy if exists "completions_update_own" on public.completions;
+create policy "completions_update_own" on public.completions
+  for update to authenticated
+  using (user_id = auth.uid());
+
+drop policy if exists "completions_delete_own" on public.completions;
+create policy "completions_delete_own" on public.completions
+  for delete to authenticated
+  using (user_id = auth.uid());
+
+-- RPC: Join study by invite code
+create or replace function public.join_study_by_code(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_study public.studies%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception '로그인이 필요해요.';
+  end if;
+
+  select * into v_study
+  from public.studies
+  where upper(invite_code) = upper(trim(p_code))
+  limit 1;
+
+  if v_study.id is null then
+    return jsonb_build_object('ok', false, 'error', '초대 코드를 찾을 수 없어요.');
+  end if;
+
+  insert into public.study_members (study_id, user_id)
+  values (v_study.id, auth.uid())
+  on conflict (study_id, user_id) do nothing;
+
+  return jsonb_build_object('ok', true, 'study_id', v_study.id, 'name', v_study.name);
+end;
+$$;
