@@ -6,21 +6,27 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="함께스터디">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta name="theme-color" content="#5b8c5a">
+<meta name="theme-color" content="#fbf7ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d261d" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.json">
 <title>함께스터디</title>
 <style>
-:root{--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#6b7766;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#a9b5a2;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#a9b5a2;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}
+:root{color-scheme:light dark;--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#55604f;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}
+:root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.5;padding-top:env(safe-area-inset-top,0px)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,Pretendard,"Apple SD Gothic Neo",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:16px;line-height:1.5;letter-spacing:0;word-spacing:normal;padding-top:env(safe-area-inset-top,0px)}
 .wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom,0px))}
 @media(min-width:860px){.wrap{max-width:980px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.tabs{max-width:980px;margin:0 auto;left:0;right:0;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
-.sub{color:var(--sub);font-size:14px}
+.sub{color:var(--sub);font-size:14px;letter-spacing:0 !important;word-spacing:normal !important}
 button,select,input,textarea{font:inherit;color:var(--ink)}
 button{border:0;border-radius:12px;padding:10px 14px;background:var(--g);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
 button:disabled{opacity:.55;cursor:not-allowed}
@@ -43,6 +49,9 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .center{text-align:center;padding:36px 16px}
 .tdot{display:inline-block;min-width:16px;height:16px;border-radius:99px;background:var(--warn);color:#fff;font-size:11px;line-height:16px;padding:0 4px;margin-left:3px;vertical-align:2px}
 .fb{white-space:pre-wrap;word-break:break-word}
+/* 갤럭시/삼성 인터넷이 글자 사이를 임의로 벌리지 않도록 날짜·보조글은 간격을 고정 */
+.date{display:inline-block;white-space:nowrap;letter-spacing:0 !important;word-spacing:0 !important;font-variant-numeric:tabular-nums}
+.btn-s{min-height:30px;padding:3px 9px;font-size:12px;font-weight:600;border-radius:9px;line-height:1.25;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -214,11 +223,15 @@ function chk(s,i){
   return m.length?`<div class="sub" style="color:var(--warn)">⚠ ${m.join(' · ')}</div>`:'';
 }
 
+const fbcKey=s=>'hj_fbc_'+s.id;
+const fbCol=s=>localStorage.getItem(fbcKey(s))==='1';
+
 function fbBanner(s){
   const list=fbToMe(s);if(!list.length)return'';
-  const un=list.filter(f=>!f.is_read).length,latest=list.slice(0,2);
-  let h=`<div class="card" style="${un?'background:var(--wl);border-color:var(--warn)':''}"><div class="row sp"><h2 style="margin:0">💬 선생님 피드백${un?` <span class="badge" style="background:var(--warn);color:#fff">새 ${un}</span>`:''}</h2><button class="${un?'':'ghost'}" data-a="inbox" style="min-height:36px;padding:6px 12px">${list.length>2?'전체 보기':'열어 보기'}</button></div>`;
-  latest.forEach(f=>{h+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 선생님</span></div><div class="fb" style="margin-top:2px;${f.is_read?'':'font-weight:700'}${un?'':'color:var(--sub)'}">${esc(clip(f.content,90))}</div></div>`});
+  const un=list.filter(f=>!f.is_read).length,latest=list.slice(0,2),col=fbCol(s),f0=list[0];
+  let h=`<div class="card" style="${un&&!col?'background:var(--wl);border-color:var(--warn)':''}"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">💬 선생님 피드백${un?` <span class="badge" style="background:var(--warn);color:#fff">새 ${un}</span>`:''}</h2><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost btn-s" data-a="fb-col" data-v="${col?'0':'1'}" aria-expanded="${col?'false':'true'}">${col?'펼치기':'접기'}</button><button class="${un?'':'ghost'} btn-s" data-a="inbox">${list.length>2?'전체 보기':'열어 보기'}</button></span></div>`;
+  if(col)h+=`<div class="sub" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${mdT(f0.created_at)} · ${esc(nameOf(f0.sender_id))} 선생님 — ${esc(clip(f0.content,40))}</div>`;
+  else latest.forEach(f=>{h+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 선생님</span></div><div class="fb" style="margin-top:2px;${f.is_read?'':'font-weight:700'}${un?'':'color:var(--sub)'}">${esc(clip(f.content,90))}</div></div>`});
   return h+'</div>';
 }
 
@@ -262,7 +275,7 @@ function status(s,lead){
   let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div><div class="sub" style="margin-bottom:8px">이름 옆 <b>💬 피드백</b> 버튼으로 칭찬과 응원을 보낼 수 있어요.</div>`:''}`;
   rows.forEach(r=>{
     const sent=lead?fbFor(s,r.uid):[],unread=sent.filter(f=>!f.is_read).length;
-    const btn=lead&&r.uid!==state.user.id?`<button class="ghost" data-a="fb-open" data-v="${r.uid}" style="min-height:36px;padding:5px 10px;font-size:13px;white-space:nowrap">💬 피드백</button>`:'';
+    const btn=lead&&r.uid!==state.user.id?`<button class="ghost btn-s" data-a="fb-open" data-v="${r.uid}">💬 피드백</button>`:'';
     h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:nowrap">${btn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
@@ -344,7 +357,7 @@ function render(){
     h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 스터디</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
     <div class="card"><div class="row sp"><h2 style="margin:0">${esc(s.name)}</h2>${lead?`<span class="badge b-리더">${isPart?'리더':'스터디 매니저'}</span>`:''}</div>
-    <div class="sub">📖 ${esc(s.book)}<br>🗓 ${s.start_date} ~ ${s.end_date} · 참여자 ${mem.length}명</div></div>`;
+    <div class="sub">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div></div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
     const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
@@ -408,6 +421,7 @@ document.addEventListener('click',async e=>{
   if(a.startsWith('m-')){state.modal={t:a.slice(2)};state.merr='';render();return}
   if(a==='les'){state.modal={t:'les',n:+v};state.merr='';render();return}
 
+  if(a==='fb-col'){localStorage.setItem(fbcKey(s),v==='1'?'1':'0');render();return}
   if(a==='inbox'){
     state.modal={t:'inbox'};render();
     const un=fbToMe(s).filter(f=>!f.is_read);if(!un.length)return;
