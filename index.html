@@ -31,7 +31,14 @@ button,select,input,textarea{font:inherit;color:var(--ink)}
 button{border:0;border-radius:12px;padding:10px 14px;background:var(--g);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
 button:disabled{opacity:.55;cursor:not-allowed}
 button.ghost{background:var(--gl);color:var(--ink)}button.warn{background:var(--wl);color:var(--ink)}
-select,input,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+select,input,textarea{width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+/* iOS 사파리는 날짜 입력칸의 기본 최소 폭이 넓어서 두 칸 배치에서 서로 겹치고 카드 밖으로 넘쳤다.
+   칸(min-width:0)과 입력칸 폭을 함께 묶어 어떤 화면 폭에서도 반씩 나뉘어 들어가게 한다.
+   글자 크기는 16px 그대로 둔다(그보다 작으면 iOS가 입력칸을 눌렀을 때 화면을 확대한다). */
+.row>div,.cols>*{min-width:0}
+input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:9px 10px;text-align:center}
+input[type=date]::-webkit-date-and-time-value{text-align:center}
+@media(max-width:399px){input[type=date]{padding:9px 8px}}
 label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .bar{height:14px;background:var(--gl);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
