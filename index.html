@@ -41,7 +41,7 @@ h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .brandbar .brand{background:#fbf7ec;border-radius:10px;box-shadow:0 0 0 4px #fbf7ec;margin-right:6px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
-.sub{color:var(--sub);font-size:14px;letter-spacing:0 !important;word-spacing:normal !important}
+.sub{color:var(--sub);font-size:14px;letter-spacing:0 !important;word-spacing:normal !important;word-break:keep-all}
 button,select,input,textarea{font:inherit;color:var(--ink)}
 button{border:0;border-radius:12px;padding:10px 14px;background:var(--g);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
 button:disabled{opacity:.55;cursor:not-allowed}
@@ -66,11 +66,13 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700}
 .b-앞섬{background:var(--bl);color:var(--bk)}.b-정상{background:var(--gl);color:var(--g)}.b-지연{background:var(--wl);color:var(--warn)}.b-리더{background:var(--g);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-.chip{background:var(--card);border:2px solid var(--line);color:var(--ink);padding:10px 0;border-radius:12px}
+.chip{position:relative;background:var(--card);border:2px solid var(--line);color:var(--ink);padding:10px 0;border-radius:12px}
 .chip.t{border-color:var(--g)}.chip.d{background:var(--g);border-color:var(--g);color:#fff}
-/* 진도 칸의 진행 단위(강/회차/챕터/일차)는 숫자 옆에 작게 붙여 5칸 폭에서도 넘치지 않게 한다 */
+/* 진도 칸의 진행 단위(강/회차/챕터/일차)는 숫자 옆에 작게 붙이고, 완료 표시는 칸 모서리에
+   겹쳐 두어 '10회차'처럼 두 자리 숫자도 한 줄에 들어가게 한다. */
 .chip .un{font-size:11px;font-weight:700;opacity:.75;margin-left:1px;letter-spacing:0}
-.chip .ck{font-size:11px;margin-right:1px}
+.chip .ck{position:absolute;top:1px;right:3px;font-size:9px;line-height:1;opacity:.9}
+.u{white-space:nowrap}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
 .sheet{background:var(--card);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto}
 .fi{padding:8px 0;border-top:1px solid var(--line)}.fi:first-child{border:0}
@@ -173,11 +175,12 @@ const weeksOf=(s,uid)=>{
 };
 const myWeeks=s=>weeksOf(s,state.user.id);
 const ownPlan=(s,uid)=>!!(uid&&uid!==s.leader_id&&planOn(s)&&mplanOf(s,uid));
-const planMark=(s,uid)=>ownPlan(s,uid)?' <span class="sub" title="참여자가 스스로 정한 진도">✎</span>':'';
+const planMark=(s,uid)=>ownPlan(s,uid)?` <span class="badge" style="background:var(--bl);color:var(--bk);font-size:11px;padding:1px 6px;vertical-align:2px" title="참여자가 스스로 정한 진도">자율</span>`:'';
 /* 진행 단위: 강 / 회차 / 챕터 / 일차 (챌린지마다 고른다) */
 const UNITS=['강','회차','챕터','일차'];
 const un=s=>((s&&s.lesson_unit)||'강');
 const uTxt=(n,s)=>`${n}${un(s)}`;
+const uTag=(n,s)=>`<span class="u">${n}${un(s)}</span>`;
 const uCount=s=>un(s)==='강'?'강의':un(s);
 function curWeek(s,W){let r=-1;((W||s.weeks)||[]).forEach((w,i)=>{if(w.s<=T)r=i});return r}
 function stat(s,uid){
@@ -321,7 +324,7 @@ function chk(s,i,W,mine){
   if(w.s>w.e)m.push('시작일이 종료일보다 늦어요');
   if(i>0&&w.a!==P[i-1].b+1)m.push('앞 주차 번호와 이어지지 않아요');
   if(i===P.length-1){
-    if(w.b!==s.total_lessons)m.push(`마지막 번호를 전체 ${uTxt(s.total_lessons,s)}에 맞춰 주세요`);
+    if(w.b!==s.total_lessons)m.push(`마지막 번호를 전체 ${uTag(s.total_lessons,s)}에 맞춰 주세요`);
     if(!mine&&w.e!==s.end_date)m.push('마지막 종료일이 챌린지 종료일과 달라요');
   }
   return m.length?`<div class="sub" style="color:var(--warn)">⚠ ${m.join(' · ')}</div>`:'';
@@ -363,7 +366,7 @@ function recCard(s){
 function home(s){
   const uid=state.user.id,st=stat(s,uid),W=weeksOf(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
-  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTxt(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 ${W[st.w].a}~${uTxt(W[st.w].b,s)}`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}</div></div>
+  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}</div></div>
   ${recOn(s)?recCard(s):''}
   ${phOn(s)?photoCard(s):''}
   <div class="cols">`;
@@ -390,7 +393,7 @@ function plan(s,lead){
     h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 ${uCount(s)} 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div><div class="sub" style="margin-top:6px">기간과 전체 ${uCount(s)} 수에 맞춰 주차를 새로 나눠요.</div></div>
     <div class="card"><h2>일정 한꺼번에 밀기</h2><div class="sub">일정이 바뀌었을 때 쓰세요. 날짜만 움직이고 ${uCount(s)} 범위는 그대로예요.</div><label>이 주차부터 끝까지</label><select id="shw">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
   }else{
-    h+=`<div class="card"><h2>내 진도 다시 나누기</h2><div class="sub">챌린지 기간(<span class="date">${s.start_date} ~ ${s.end_date}</span>)과 전체 ${uTxt(s.total_lessons,s)}에 맞춰 주차를 새로 나눠요. 리더 계획은 그대로 두고 내 진도만 바뀌어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="mplan-auto">🔄 주차 자동 나누기</button></div></div>`;
+    h+=`<div class="card"><h2>내 진도 다시 나누기</h2><div class="sub">챌린지 기간(<span class="date">${s.start_date} ~ ${s.end_date}</span>)과 전체 ${uTag(s.total_lessons,s)}에 맞춰 주차를 새로 나눠요. 리더 계획은 그대로 두고 내 진도만 바뀌어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="mplan-auto">🔄 주차 자동 나누기</button></div></div>`;
   }
   W.forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row dpair"><div style="flex:1"><label>시작일</label>${f(w.s,i,'s','date')}</div><div style="flex:1"><label>종료일</label>${f(w.e,i,'e','date')}</div></div><div class="row"><div style="flex:1"><label>시작 ${un(s)}</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 ${un(s)}</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i,W,!lead)}</div>`});
   return h+`<button data-a="padd">+ 주차 추가</button>`+(lead?'':`<div class="sub" style="margin-top:8px">챌린지 기간과 전체 ${uCount(s)} 수는 리더가 정해요.</div>`);
@@ -400,9 +403,9 @@ function matrix(s,mem){
   const cw=curWeek(s),rows=mem.map(uid=>({uid,...stat(s,uid),W:weeksOf(s,uid),own:ownPlan(s,uid)})),cnt=w=>Math.max(0,w.b-w.a+1);
   const got=(uid,w)=>{const d=(state.done[s.id]&&state.done[s.id][uid])||{};let n=0;for(let k=w.a;k<=w.b;k++)if(d[k])n++;return n};
   let h=`<div class="card"><h2>전체 현황표</h2><div class="sub" style="margin-bottom:8px">칸의 숫자 = 완료한 ${un(s)} / 그 주 목표 ${un(s)} (좌우로 밀어 보세요)</div><div class="tw"><table class="mt"><thead><tr><th class="nm">이름</th><th>진도</th><th>상태</th>${s.weeks.map((w,i)=>`<th class="${i===cw?'cw':''}">${i+1}주<br><span class="sub">${w.a}~${w.b}</span></th>`).join('')}</tr></thead><tbody>`;
-  rows.forEach(r=>{h+=`<tr><td class="nm">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${r.own?' ✎':''}</td><td><b>${r.pct}%</b></td><td><span class="badge b-${r.label}">${r.label}</span></td>${s.weeks.map((w,i)=>{const ww=r.W[i];if(!ww)return'<td>–</td>';const n=got(r.uid,ww),t=cnt(ww),c=t&&n>=t?'f':n>0?'p':ww.s<=T?'z':'';return`<td class="${c}">${n}/${t}</td>`}).join('')}</tr>`});
+  rows.forEach(r=>{h+=`<tr><td class="nm">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${r.own?' <span style="font-size:11px;font-weight:700;color:var(--bk)">자율</span>':''}</td><td><b>${r.pct}%</b></td><td><span class="badge b-${r.label}">${r.label}</span></td>${s.weeks.map((w,i)=>{const ww=r.W[i];if(!ww)return'<td>–</td>';const n=got(r.uid,ww),t=cnt(ww),c=t&&n>=t?'f':n>0?'p':ww.s<=T?'z':'';return`<td class="${c}">${n}/${t}</td>`}).join('')}</tr>`});
   const avg=Math.round(rows.reduce((a,r)=>a+r.pct,0)/(rows.length||1));
-  h+=`</tbody><tfoot><tr><td class="nm">전체</td><td>${avg}%</td><td></td>${s.weeks.map(w=>`<td>${mem.filter(uid=>cnt(w)&&got(uid,w)>=cnt(w)).length}명 완료</td>`).join('')}</tr></tfoot></table></div><div class="row" style="margin-top:10px;gap:6px"><span class="badge b-정상">전부 완료</span><span class="badge b-앞섬">일부 완료</span><span class="badge b-지연">아직 0${un(s)}</span></div>${rows.some(r=>r.own)?`<div class="sub" style="margin-top:6px;word-break:keep-all">✎ = 참여자가 스스로 정한 진도예요. 그 줄의 칸 숫자는 그 참여자의 주차를 기준으로 세요.</div>`:''}</div>`;
+  h+=`</tbody><tfoot><tr><td class="nm">전체</td><td>${avg}%</td><td></td>${s.weeks.map(w=>`<td>${mem.filter(uid=>cnt(w)&&got(uid,w)>=cnt(w)).length}명 완료</td>`).join('')}</tr></tfoot></table></div><div class="row" style="margin-top:10px;gap:6px"><span class="badge b-정상">전부 완료</span><span class="badge b-앞섬">일부 완료</span><span class="badge b-지연">아직 0${un(s)}</span></div>${rows.some(r=>r.own)?`<div class="sub" style="margin-top:6px">자율 = 참여자가 스스로 정한 진도예요. 그 줄의 칸 숫자는 그 참여자의 주차를 기준으로 세요.</div>`:''}</div>`;
   return h;
 }
 
@@ -433,7 +436,7 @@ function status(s,lead){
     const rbtn=lead&&r.uid!==state.user.id&&recOn(s)?`<button class="${rpend?'':'ghost'} btn-s" data-a="recs" data-v="${r.uid}" title="읽기 녹음 ${rl.length}개 · 확인 안 함 ${rpend}개">🎙️ ${rpend||rl.length}</button>`:'';
     const pl=lead?photoFor(s,r.uid):[],ppend=pl.filter(x=>!x.is_checked&&x.storage_path).length;
     const pbtn=lead&&r.uid!==state.user.id&&phOn(s)?`<button class="${ppend?'':'ghost'} btn-s" data-a="phs" data-v="${r.uid}" title="사진 인증 ${pl.length}장 · 확인 안 함 ${ppend}장">📷 ${ppend||pl.length}</button>`:'';
-    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${planMark(s,r.uid)}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${uTxt(s.total_lessons,s)}) · 이번 주 ${uTxt(r.wk,s)} 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
+    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${planMark(s,r.uid)}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
@@ -694,7 +697,7 @@ function modal(s){
   }
   else if(m.t==='fb'){
     const uid=m.uid,nm=nameOf(uid),r=stat(s,uid),sent=fbFor(s,uid);
-    b=`<h2>💬 ${esc(nm)}에게 피드백</h2><div class="sub">${r.pct}% (${r.n}/${uTxt(s.total_lessons,s)}) · 이번 주 ${uTxt(r.wk,s)} 완료</div>
+    b=`<h2>💬 ${esc(nm)}에게 피드백</h2><div class="sub">${r.pct}% (${r.n}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료</div>
     <label>어느 주차에 대한 피드백인가요?</label><select id="fb-w"><option value="">전체 (주차 상관없이)</option>${weeksOf(s,uid).map((w,i)=>`<option value="${i+1}"${m.week===i+1?' selected':''}>${i+1}주차 (${w.a}~${uTxt(w.b,s)})</option>`).join('')}</select>
     <label>피드백 내용</label><textarea id="fb-txt" rows="4" maxlength="500" placeholder="예: 이번 주는 3${un(s)}까지 잘 따라왔어요. 다음 주에는 4~6${un(s)} 목표로 해봐요!">${esc(m.draft||'')}</textarea>${err}
     <div class="row" style="margin-top:12px"><button data-a="fb-send" data-v="${uid}">보내기</button><button class="ghost" data-a="x">닫기</button></div>`;
