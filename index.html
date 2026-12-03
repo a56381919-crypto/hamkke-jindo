@@ -41,6 +41,8 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .tw{overflow-x:auto}.mt{border-collapse:collapse;width:100%;font-size:14px;text-align:center}.mt th,.mt td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.mt .nm{position:sticky;left:0;background:var(--card);text-align:left;font-weight:700}.mt th.cw{background:var(--gl)}.mt td.f{background:var(--gl);color:var(--g);font-weight:700}.mt td.p{background:var(--bl);color:var(--bk);font-weight:700}.mt td.z{background:var(--wl);color:var(--warn);font-weight:700}.mt tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
 .err{color:var(--warn);font-size:14px;margin-top:8px;font-weight:700}
 .center{text-align:center;padding:36px 16px}
+.tdot{display:inline-block;min-width:16px;height:16px;border-radius:99px;background:var(--warn);color:#fff;font-size:11px;line-height:16px;padding:0 4px;margin-left:3px;vertical-align:2px}
+.fb{white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
@@ -67,6 +69,7 @@ let state={
   studies:[],
   members:{},
   done:{},
+  feedbacks:{},
   authMode:'login',
   authErr:'',
   tab:'home',
@@ -112,6 +115,12 @@ function stat(s,uid){
   return{n,pct,exp,must,label,wk,w};
 }
 const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+const mdT=s=>{const d=new Date(s);return (d.getMonth()+1)+'/'+d.getDate()};
+const clip=(t,n)=>t.length>n?t.slice(0,n).trim()+'…':t;
+const fbAll=s=>(state.feedbacks[s.id]||[]);
+const fbFor=(s,uid)=>fbAll(s).filter(f=>f.recipient_id===uid);
+const fbToMe=s=>fbAll(s).filter(f=>f.recipient_id===state.user.id);
+const fbUnread=s=>fbToMe(s).filter(f=>!f.is_read).length;
 
 function normEmail(raw){
   const v=raw.trim().toLowerCase();
@@ -145,10 +154,12 @@ async function loadAll(){
     const ids=state.studies.map(s=>s.id);
     state.members={};state.done={};state.profiles={[state.user.id]:state.profile};
     if(ids.length){
-      const[{data:mems},{data:comps}]=await Promise.all([
+      const[{data:mems},{data:comps},{data:fbs}]=await Promise.all([
         sb.from('study_members').select('*').in('study_id',ids),
-        sb.from('completions').select('*').in('study_id',ids)
+        sb.from('completions').select('*').in('study_id',ids),
+        sb.from('study_feedbacks').select('*').in('study_id',ids).order('created_at',{ascending:false})
       ]);
+      state.feedbacks={};
       const uids=new Set([state.user.id]);
       (mems||[]).forEach(m=>{
         if(!state.members[m.study_id])state.members[m.study_id]=[];
@@ -159,6 +170,10 @@ async function loadAll(){
         if(!state.done[c.study_id])state.done[c.study_id]={};
         if(!state.done[c.study_id][c.user_id])state.done[c.study_id][c.user_id]={};
         state.done[c.study_id][c.user_id][c.lesson_num]=c;
+      });
+      (fbs||[]).forEach(f=>{
+        if(!state.feedbacks[f.study_id])state.feedbacks[f.study_id]=[];
+        state.feedbacks[f.study_id].push(f);uids.add(f.sender_id);
       });
       const{data:profs}=await sb.from('profiles').select('*').in('id',[...uids]);
       (profs||[]).forEach(p=>{state.profiles[p.id]=p});
@@ -199,9 +214,17 @@ function chk(s,i){
   return m.length?`<div class="sub" style="color:var(--warn)">⚠ ${m.join(' · ')}</div>`:'';
 }
 
+function fbBanner(s){
+  const list=fbToMe(s);if(!list.length)return'';
+  const un=list.filter(f=>!f.is_read).length,latest=list.slice(0,2);
+  let h=`<div class="card" style="${un?'background:var(--wl);border-color:var(--warn)':''}"><div class="row sp"><h2 style="margin:0">💬 선생님 피드백${un?` <span class="badge" style="background:var(--warn);color:#fff">새 ${un}</span>`:''}</h2><button class="${un?'':'ghost'}" data-a="inbox" style="min-height:36px;padding:6px 12px">${list.length>2?'전체 보기':'열어 보기'}</button></div>`;
+  latest.forEach(f=>{h+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 선생님</span></div><div class="fb" style="margin-top:2px;${f.is_read?'':'font-weight:700'}${un?'':'color:var(--sub)'}">${esc(clip(f.content,90))}</div></div>`});
+  return h+'</div>';
+}
+
 function home(s){
   const uid=state.user.id,st=stat(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
-  let h=`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
+  let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
   ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${s.total_lessons}강 완료${st.w>=0?` · 이번 주 목표 ${s.weeks[st.w].a}~${s.weeks[st.w].b}강`:' · 아직 시작 전이에요'}</div></div>
   <div class="sub" style="margin:0 4px 8px">강의 번호를 눌러 완료하고 소감을 남겨요. (초록 테두리 = 이번 주 목표)</div><div class="cols">`;
   (s.weeks||[]).forEach((w,i)=>{
@@ -236,8 +259,12 @@ function status(s,lead){
   const mem=state.members[s.id]||[];
   if(!mem.length)return`<div class="card"><h2>참여자 진도</h2><div class="sub">아직 참여한 스터디원이 없어요. 위의 <b>초대 링크</b> 버튼을 눌러 아이들을 초대해 보세요!</div></div>`;
   const rows=mem.map(uid=>({uid,...stat(s,uid)})),late=rows.filter(r=>r.label==='지연').length;
-  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div>`:''}`;
-  rows.forEach(r=>{h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="badge b-${r.label}">${r.label}</span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료</div></div>`});
+  let h=matrix(s,mem)+`<div class="cols"><div class="card"><h2>참여자 진도</h2>${lead?`<div class="sub" style="margin-bottom:8px">👑 스터디 매니저 화면 · 지연 ${late}명 / 전체 ${rows.length}명</div><div class="sub" style="margin-bottom:8px">이름 옆 <b>💬 피드백</b> 버튼으로 칭찬과 응원을 보낼 수 있어요.</div>`:''}`;
+  rows.forEach(r=>{
+    const sent=fbFor(s,r.uid),unread=sent.filter(f=>!f.is_read).length;
+    const btn=lead&&r.uid!==state.user.id?`<button class="ghost" data-a="fb-open" data-v="${r.uid}" style="min-height:36px;padding:5px 10px;font-size:13px;white-space:nowrap">💬 피드백</button>`:'';
+    h+=`<div class="fi"><div class="row sp"><b>${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}</b><span class="row" style="gap:6px;flex-wrap:nowrap">${btn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
+  });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
   mem.forEach(uid=>Object.entries((state.done[s.id]&&state.done[s.id][uid])||{}).forEach(([n,x])=>feed.push({uid,n,...x})));
@@ -267,6 +294,27 @@ function modal(s){
   if(m.t==='new')b=`<h2>새 스터디 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 스터디"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 40강"><div class="row"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 스터디 매니저 (진도 체크 없이 관리만)</option></select><div class="sub" style="margin-top:6px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='inv')b=`<h2>초대 링크 & 코드</h2><div class="sub">이 링크를 아이들에게 보내면 가입 후 바로 들어올 수 있어요. (초대 코드: <b>${esc(s.invite_code)}</b>)</div><input id="inv-url" readonly value="${location.origin}/?join=${esc(s.invite_code)}" style="margin-top:8px"><div class="row" style="margin-top:14px"><button data-a="copy">링크 복사</button><button class="ghost" data-a="x">닫기</button></div>`;
+  else if(m.t==='inbox'){
+    const list=fbToMe(s);
+    b=`<h2>💬 선생님 피드백</h2><div class="sub" style="margin-bottom:6px">${esc(s.name)}에서 받은 피드백 ${list.length}개</div>`;
+    if(!list.length)b+=`<div class="sub">아직 도착한 피드백이 없어요.</div>`;
+    list.forEach(f=>{b+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${esc(nameOf(f.sender_id))} 선생님</span></div><div class="fb" style="margin-top:4px">${esc(f.content)}</div></div>`});
+    b+=`<div class="row" style="margin-top:14px"><button data-a="x">닫기</button></div>`;
+  }
+  else if(m.t==='fb'){
+    const uid=m.uid,nm=nameOf(uid),r=stat(s,uid),sent=fbFor(s,uid);
+    b=`<h2>💬 ${esc(nm)}에게 피드백</h2><div class="sub">${r.pct}% (${r.n}/${s.total_lessons}강) · 이번 주 ${r.wk}강 완료</div>
+    <label>어느 주차에 대한 피드백인가요?</label><select id="fb-w"><option value="">전체 (주차 상관없이)</option>${(s.weeks||[]).map((w,i)=>`<option value="${i+1}"${m.week===i+1?' selected':''}>${i+1}주차 (${w.a}~${w.b}강)</option>`).join('')}</select>
+    <label>피드백 내용</label><textarea id="fb-txt" rows="4" maxlength="500" placeholder="예: 이번 주 3강까지 잘 따라왔어요. 다음 주에는 4~6강을 목표로 해봐요!">${esc(m.draft||'')}</textarea>${err}
+    <div class="row" style="margin-top:12px"><button data-a="fb-send" data-v="${uid}">보내기</button><button class="ghost" data-a="x">닫기</button></div>`;
+    if(sent.length){
+      b+=`<hr style="border:0;border-top:1px solid var(--line);margin:16px 0 4px"><h2>보낸 피드백 ${sent.length}개</h2>`;
+      sent.forEach(f=>{
+        const del=m.delId===f.id;
+        b+=`<div class="fi"><div class="row sp"><b>${f.week_num?f.week_num+'주차':'전체'}</b><span class="sub">${mdT(f.created_at)} · ${f.is_read?'✓ 읽음':'안 읽음'}</span></div><div class="fb" style="margin-top:4px">${esc(f.content)}</div><div class="row" style="margin-top:6px">${del?`<button class="warn" data-a="fb-del" data-v="${f.id}" style="min-height:34px;padding:4px 10px;font-size:13px">정말 삭제할까요?</button><button class="ghost" data-a="fb-nodel" style="min-height:34px;padding:4px 10px;font-size:13px">취소</button>`:`<button class="ghost" data-a="fb-del" data-v="${f.id}" style="min-height:34px;padding:4px 10px;font-size:13px">삭제</button>`}</div></div>`;
+      });
+    }
+  }
   else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 강의 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
   else if(m.t==='skin')b=skinUI();
   else if(m.t==='les'){
@@ -284,6 +332,7 @@ function render(){
   if(!state.user){A.innerHTML=renderAuth();return}
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
+  const unread=s?fbUnread(s):0;
   let h=`<div class="row sp"><h1>🌿 함께스터디</h1><div class="row"><button class="ghost" data-a="refresh" title="새로고침">🔄</button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:-4px 0 10px">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
@@ -298,7 +347,7 @@ function render(){
     <div class="sub">📖 ${esc(s.book)}<br>🗓 ${s.start_date} ~ ${s.end_date} · 참여자 ${mem.length}명</div></div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
-    const tabList=isPart?[['home','🏠','내 진도'],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
+    const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','스터디 현황']]:[['plan','🗓','학습 계획'],['stat','👥','스터디 현황']];
     h+=`<div class="tabs">${tabList.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
   }
   if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
@@ -357,6 +406,36 @@ document.addEventListener('click',async e=>{
   if(a==='tab'){state.tab=v;render();return}
   if(a.startsWith('m-')){state.modal={t:a.slice(2)};state.merr='';render();return}
   if(a==='les'){state.modal={t:'les',n:+v};state.merr='';render();return}
+
+  if(a==='inbox'){
+    state.modal={t:'inbox'};render();
+    const un=fbToMe(s).filter(f=>!f.is_read);if(!un.length)return;
+    const{error}=await sb.from('study_feedbacks').update({is_read:true}).in('id',un.map(f=>f.id)).eq('recipient_id',state.user.id);
+    if(!error){un.forEach(f=>{f.is_read=true});render()}
+    return;
+  }
+  if(a==='fb-open'){if(!isL(s))return;state.modal={t:'fb',uid:v};state.merr='';render();return}
+  if(a==='fb-nodel'){if(state.modal)delete state.modal.delId;render();return}
+  if(a==='fb-del'){
+    if(!isL(s))return;
+    const m=state.modal;if(!m)return;
+    if(m.delId!==v){state.modal={...m,delId:v};render();return}
+    const{error}=await sb.from('study_feedbacks').delete().eq('id',v);
+    if(error){state.merr='삭제하지 못했어요: '+error.message;render();return}
+    state.feedbacks[s.id]=(state.feedbacks[s.id]||[]).filter(f=>f.id!==v);
+    const rest={...m};delete rest.delId;state.modal=rest;state.merr='';state.msg='피드백을 삭제했어요.';render();return;
+  }
+  if(a==='fb-send'){
+    if(!isL(s))return;
+    const m=state.modal||{},txt=($('fb-txt').value||'').trim(),wk=$('fb-w').value;
+    if(!txt){state.merr='보낼 내용을 적어 주세요.';state.modal={...m,draft:$('fb-txt').value,week:wk?+wk:null};render();return}
+    const row={study_id:s.id,sender_id:state.user.id,recipient_id:v,week_num:wk?+wk:null,content:txt};
+    const{data,error}=await sb.from('study_feedbacks').insert(row).select().single();
+    if(error){state.merr='보내지 못했어요: '+error.message;state.modal={...m,draft:txt,week:wk?+wk:null};render();return}
+    if(!state.feedbacks[s.id])state.feedbacks[s.id]=[];
+    state.feedbacks[s.id].unshift(data);
+    state.modal=null;state.merr='';state.msg=`💬 ${nameOf(v)}에게 피드백을 보냈어요.`;render();return;
+  }
 
   if(a==='done'){
     const n=state.modal.n,note=$('nt').value.trim();

@@ -175,3 +175,73 @@ begin
   return jsonb_build_object('ok', true, 'study_id', v_study.id, 'name', v_study.name);
 end;
 $$;
+
+-- 5. Study Feedbacks (스터디 매니저/교사 → 참여자 피드백)
+create table if not exists public.study_feedbacks (
+  id uuid primary key default gen_random_uuid(),
+  study_id uuid not null references public.studies(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  recipient_id uuid not null references auth.users(id) on delete cascade,
+  week_num int check (week_num is null or week_num > 0),
+  content text not null check (length(btrim(content)) > 0),
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists study_feedbacks_recipient_idx on public.study_feedbacks (recipient_id, created_at desc);
+create index if not exists study_feedbacks_study_idx on public.study_feedbacks (study_id, created_at desc);
+
+alter table public.study_feedbacks enable row level security;
+
+-- Helper: 리더(스터디 매니저) 여부를 RLS 재귀 없이 확인
+create or replace function public.is_study_leader(p_study_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.studies where id = p_study_id and leader_id = auth.uid()
+  );
+$$;
+
+-- Helper: 특정 사용자가 그 스터디의 참여자인지 확인
+create or replace function public.is_study_participant(p_study_id uuid, p_user_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.study_members where study_id = p_study_id and user_id = p_user_id
+  );
+$$;
+
+drop policy if exists "feedbacks_select_own" on public.study_feedbacks;
+create policy "feedbacks_select_own" on public.study_feedbacks
+  for select to authenticated
+  using (recipient_id = auth.uid() or public.is_study_leader(study_id));
+
+drop policy if exists "feedbacks_insert_leader" on public.study_feedbacks;
+create policy "feedbacks_insert_leader" on public.study_feedbacks
+  for insert to authenticated
+  with check (
+    sender_id = auth.uid()
+    and public.is_study_leader(study_id)
+    and public.is_study_participant(study_id, recipient_id)
+  );
+
+drop policy if exists "feedbacks_update_read" on public.study_feedbacks;
+create policy "feedbacks_update_read" on public.study_feedbacks
+  for update to authenticated
+  using (recipient_id = auth.uid())
+  with check (recipient_id = auth.uid());
+
+drop policy if exists "feedbacks_delete_leader" on public.study_feedbacks;
+create policy "feedbacks_delete_leader" on public.study_feedbacks
+  for delete to authenticated
+  using (public.is_study_leader(study_id));
+
+-- New tables need explicit grants for the API role (RLS alone is not enough)
+grant select, insert, delete on public.study_feedbacks to authenticated;
+grant update (is_read) on public.study_feedbacks to authenticated;
