@@ -247,8 +247,12 @@ function status(s,lead){
 }
 
 function skinUI(){
-  const p=pf(),c0=p.c||'green',m0=p.m||'✓',t0=p.t||'auto';
-  return`<h2>🎨 내 화면 꾸미기</h2><div class="sub">내 화면에만 적용돼요. 다른 사람 화면은 그대로예요.</div>
+  const p=pf(),c0=p.c||'green',m0=p.m||'✓',t0=p.t||'auto',nm=nameOf(state.user.id);
+  return`<h2>🎨 내 정보 & 화면 꾸미기</h2>
+  <label>내 이름 (스터디원들에게 보이는 이름)</label>
+  <div class="row"><input id="my-name" value="${esc(nm)}" placeholder="예: 엄마, 민준" style="flex:1"><button data-a="save-name">이름 저장</button></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+  <div class="sub">아래 꾸미기는 내 화면에만 적용돼요. 다른 사람 화면은 그대로예요.</div>
   <label>색깔</label><div class="row">${Object.entries(PAL).map(([k,c])=>`<button data-a="pc" data-v="${k}" title="${c[0]}" style="width:48px;height:48px;padding:0;border-radius:50%;background:${c[1]};${k===c0?'outline:3px solid var(--ink);outline-offset:2px':''}"></button>`).join('')}</div>
   <label>완료 표시</label><div class="row">${MK.map(k=>`<button class="ghost" data-a="pm" data-v="${k}" style="font-size:20px;${k===m0?'outline:3px solid var(--g)':''}">${k}</button>`).join('')}</div>
   <label>화면 밝기</label><div class="row">${[['auto','자동'],['light','밝게'],['dark','어둡게']].map(([k,n])=>`<button class="ghost" data-a="pt" data-v="${k}" style="${k===t0?'outline:3px solid var(--g)':''}">${n}</button>`).join('')}</div>
@@ -366,6 +370,16 @@ document.addEventListener('click',async e=>{
     if(error){state.merr='취소 실패: '+error.message;render();return}
     if(state.done[s.id]&&state.done[s.id][state.user.id])delete state.done[s.id][state.user.id][n];
     state.modal=null;render();return;
+  }
+
+  if(a==='save-name'){
+    const nm=($('my-name').value||'').trim();
+    if(!nm){state.merr='이름을 입력해 주세요.';render();return}
+    const{error}=await sb.from('profiles').update({display_name:nm}).eq('id',state.user.id);
+    if(error){state.merr='이름 저장 실패: '+error.message;render();return}
+    state.profile.display_name=nm;
+    state.profiles[state.user.id]=state.profile;
+    state.modal=null;state.merr='';state.msg=`이름을 '${nm}'(으)로 바꿨어요!`;render();return;
   }
 
   if(a==='pc'||a==='pm'||a==='pt'||a==='prst'){
