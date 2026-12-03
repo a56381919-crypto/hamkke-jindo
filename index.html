@@ -32,6 +32,9 @@ h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 
 .brandbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px;min-height:44px}
 .brandbar .brand{display:block;flex:0 1 auto;width:132px;height:auto;max-width:100%;min-width:0}
 @media(min-width:420px){.brandbar .brand{width:152px}}
+/* 상단 로고를 누르면 첫 화면으로 돌아간다. 누를 수 있는 곳임을 커서·포커스 테두리로 알려 준다. */
+.brandbar .brand[role="button"]{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.brandbar .brand[role="button"]:focus-visible{outline:2px solid var(--g);outline-offset:5px;border-radius:10px}
 /* 어두운 화면에서는 로고의 갈색 글자가 배경에 묻혀 버려서, 크림색 판을 뒤에 깔아 준다.
    밝은 화면의 배경색(#fbf7ec)과 같은 색이고 box-shadow라서 자리 차지는 없다. */
 :root[data-theme="dark"] .brandbar .brand{background:#fbf7ec;border-radius:10px;box-shadow:0 0 0 4px #fbf7ec;margin-right:6px}
@@ -686,7 +689,7 @@ function render(){
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
   const unread=s?fbUnread(s):0;
-  let h=`<div class="brandbar"><img class="brand" src="/logo.png" alt="함께챌린지" width="298" height="84"><div class="row" style="margin-left:auto;flex:0 0 auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
+  let h=`<div class="brandbar"><img class="brand" src="/logo.png" alt="함께챌린지" width="298" height="84" role="button" tabindex="0" aria-label="홈으로 이동" data-a="home-go"><div class="row" style="margin-left:auto;flex:0 0 auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:2px 0 10px;text-align:right">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
     h+=`<div class="card"><p>아직 참여 중인 챌린지가 없어요.</p><div class="row"><button data-a="m-new">+ 새 챌린지 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
@@ -851,11 +854,33 @@ async function recSubmit(s){
   }
 }
 
-function closeModal(){
+function resetSheets(){
   if(state.modal&&state.modal.t==='rec'){recCleanup();state.rec=null}
   if(state.modal&&state.modal.t==='ph')phCleanup();
-  state.modal=null;state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';state.pview=null;render();
+  state.modal=null;state.merr='';state.rmsg='';state.confirmDel='';state.confirmClear='';state.confirmPdel='';state.confirmPclr='';state.pview=null;
 }
+
+function closeModal(){resetSheets();render()}
+
+/* 상단 로고를 누르면 어느 탭·시트에 있든 첫 화면(내 진도)으로 돌아간다.
+   참여자가 아닌 리더에게는 '내 진도' 탭이 없으므로 첫 탭인 '챌린지 현황'으로 보낸다. */
+function goHome(){
+  if(!state.user)return;
+  resetSheets();
+  const s=cur(),mem=s?(state.members[s.id]||[]):[];
+  state.tab=(s&&mem.includes(state.user.id))?'home':'stat';
+  state.msg='';
+  render();
+  window.scrollTo(0,0);
+}
+
+/* 로고처럼 role="button" 을 준 이미지는 키보드 Enter·Space 로도 눌리게 한다(실제 <button> 은 기본 동작이 있어 제외). */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' '&&e.key!=='Spacebar')return;
+  const el=e.target&&e.target.closest?e.target.closest('[data-a][role="button"]'):null;
+  if(!el)return;
+  e.preventDefault();el.click();
+});
 
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t)return;
@@ -1051,6 +1076,7 @@ document.addEventListener('click',async e=>{
   if(a==='ph-nodel'){state.confirmPdel='';render();return}
   if(a==='ph-noclear'){state.confirmPclr='';render();return}
 
+  if(a==='home-go'){goHome();return}
   if(a==='bg'){if(e.target!==t)return;closeModal();return}
   if(a==='x'){closeModal();return}
   if(a==='tab'){state.tab=v;render();return}
