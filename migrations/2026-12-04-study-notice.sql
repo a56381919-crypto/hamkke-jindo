@@ -23,15 +23,24 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_changed boolean;
 begin
-  if new.notice is distinct from old.notice then
-    if auth.uid() is distinct from old.leader_id then
+  if tg_op = 'INSERT' then
+    -- 새 챌린지를 만들면서 공지를 함께 넣는 경우(API)에도 수정 시각을 남긴다.
+    -- INSERT 권한은 studies_insert_leader(leader_id = auth.uid())가 이미 맡는다.
+    v_changed := coalesce(new.notice, '') <> '';
+  else
+    v_changed := new.notice is distinct from old.notice;
+    if v_changed and auth.uid() is distinct from old.leader_id then
       raise exception '공지사항은 리더만 바꿀 수 있어요.'
         using errcode = 'insufficient_privilege';
     end if;
+  end if;
+  if v_changed then
     -- 공백·줄바꿈만 남은 공지는 '공지 없음'과 같게 본다(앱의 비우기와 같은 판정).
     new.notice_updated_at := case
-      when regexp_replace(coalesce(new.notice, ''), '\s', '', 'g') = '' then null
+      when regexp_replace(coalesce(new.notice, ''), '[[:space:]]', '', 'g') = '' then null
       else now()
     end;
   end if;
@@ -41,7 +50,7 @@ $$;
 
 drop trigger if exists studies_notice_guard on public.studies;
 create trigger studies_notice_guard
-  before update on public.studies
+  before insert or update on public.studies
   for each row execute function public.studies_notice_guard();
 
 -- 새 컬럼을 PostgREST 스키마 캐시에 알린다.
