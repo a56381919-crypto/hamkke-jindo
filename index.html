@@ -24,7 +24,7 @@
 *{box-sizing:border-box}html,body{margin:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,Pretendard,"Apple SD Gothic Neo",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:16px;line-height:1.5;letter-spacing:0;word-spacing:normal;padding-top:env(safe-area-inset-top,0px)}
-.wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(126px + env(safe-area-inset-bottom,0px))}
 @media(min-width:860px){.wrap{max-width:980px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.tabs{max-width:980px;margin:0 auto;left:0;right:0;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 8px}
 /* 앱 이름 자리에는 로고 이미지(캐릭터 + 이름)를 넣는다. 오른쪽 새로고침·팔레트·로그아웃 버튼과
@@ -61,8 +61,20 @@ input[type=date]::-webkit-date-and-time-value{text-align:center}
 .dpair>div{min-width:0}
 label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .bar{height:14px;background:var(--gl);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
-.tabs button{flex:1;background:none;color:var(--sub);border-radius:0;padding:10px 4px;font-size:14px}.tabs button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
+/* 탭 줄: 캐릭터 그림(tab-challenge/tab-plan/tab-status.png) 자체에 '챌린지'·'계획'·'챌린지 현황' 글자가
+   들어 있어서 글자를 따로 쓰지 않는다. 375px 폭에서 세 그림이 한 줄에 들어가도록 높이만 묶고,
+   선택된 탭은 크림색 바탕 + 위쪽 초록 선으로, 나머지는 살짝 흐리게 두어 구분한다. */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;align-items:flex-end;gap:4px;padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px));z-index:5}
+.tabs .tabbtn{position:relative;flex:1 1 0;min-width:0;min-height:0;background:none;padding:3px 2px 4px;border-radius:14px;display:flex;align-items:center;justify-content:center;transition:background-color .15s ease,transform .15s ease}
+.tabs .tabbtn img{display:block;height:64px;width:auto;max-width:100%;filter:grayscale(.35) opacity(.5);transform:translateY(1px);transition:filter .15s ease,transform .15s ease}
+.tabs .tabbtn.on{background:var(--gl);box-shadow:inset 0 3px 0 var(--g)}
+.tabs .tabbtn.on img{filter:none;transform:none}
+.tabs .tabbtn .tdot{position:absolute;top:2px;right:8px;margin-left:0}
+@media(min-width:860px){.tabs .tabbtn img{height:68px}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .tabs .tabbtn img{filter:grayscale(.3) brightness(.92) opacity(.55)}
+:root:not([data-theme="light"]) .tabs .tabbtn.on img{filter:drop-shadow(0 0 1px rgba(0,0,0,.35))}}
+:root[data-theme="dark"] .tabs .tabbtn img{filter:grayscale(.3) brightness(.92) opacity(.55)}
+:root[data-theme="dark"] .tabs .tabbtn.on img{filter:drop-shadow(0 0 1px rgba(0,0,0,.35))}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700}
 .b-앞섬{background:var(--bl);color:var(--bk)}.b-정상{background:var(--gl);color:var(--g)}.b-지연{background:var(--wl);color:var(--warn)}.b-리더{background:var(--g);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
@@ -709,7 +721,7 @@ function modal(s){
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="0" checked style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>리더가 정한 진도로 진행<br><span class="sub">참여자는 진도를 바꿀 수 없어요</span></span></label>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="1" style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>참여자 스스로 진도 변경 가능<br><span class="sub">참여자가 고친 진도는 그 사람 화면에만 쓰여요</span></span></label></div>
     <div class="sub" style="margin-top:8px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「계획」에서 바꿀 수 있어요.</div>
-    <div style="margin-top:10px"><b style="font-size:14px">쓰고 싶은 기능</b><div class="sub" style="margin-top:1px">나중에 「현황 > ⚙️ 챌린지 기능 설정」에서 언제든 켜고 끌 수 있어요.</div>
+    <div style="margin-top:10px"><b style="font-size:14px">쓰고 싶은 기능</b><div class="sub" style="margin-top:1px">나중에 「챌린지 현황 > ⚙️ 챌린지 기능 설정」에서 언제든 켜고 끌 수 있어요.</div>
     <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:8px 0 0"><input type="checkbox" id="n-rec" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>🎙️ 읽기 녹음 기능 사용</span></label>
     <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:6px 0 0"><input type="checkbox" id="n-photo" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>📷 사진 인증 기능 사용</span></label></div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
   else if(m.t==='join')b=`<h2>초대 코드로 참여</h2><div class="sub">리더에게 받은 초대 링크나 6자리 코드를 입력해요.</div><input id="jc" style="margin-top:8px" placeholder="초대 링크 또는 코드">${err}<div class="row" style="margin-top:14px"><button data-a="join">참여하기</button><button class="ghost" data-a="x">닫기</button></div>`;
@@ -788,8 +800,8 @@ function render(){
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     h+=noticeCard(s,lead);
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
-    const tabList=isPart?[['home','🏠',`챌린지${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','계획'],['stat','👥','현황']]:[['plan','🗓','계획'],['stat','👥','현황']];
-    h+=`<div class="tabs">${tabList.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
+    const tabList=isPart?[['home','tab-challenge','챌린지'],['plan','tab-plan','계획'],['stat','tab-status','챌린지 현황']]:[['plan','tab-plan','계획'],['stat','tab-status','챌린지 현황']];
+    h+=`<div class="tabs">${tabList.map(t=>`<button class="tabbtn ${state.tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}" aria-current="${state.tab===t[0]?'page':'false'}"><img src="/${t[1]}.png" alt="${t[2]}" width="631" height="653">${t[0]==='home'&&unread?`<span class="tdot">${unread}</span>`:''}</button>`).join('')}</div>`;
   }
   if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
   h+=modal(s);
@@ -957,7 +969,7 @@ function resetSheets(){
 function closeModal(){resetSheets();render()}
 
 /* 상단 로고를 누르면 어느 탭·시트에 있든 첫 화면(챌린지)으로 돌아간다.
-   참여자가 아닌 리더에게는 '챌린지' 탭이 없으므로 첫 탭인 '현황'으로 보낸다. */
+   참여자가 아닌 리더에게는 '챌린지' 탭이 없으므로 첫 탭인 '챌린지 현황'으로 보낸다. */
 function goHome(){
   if(!state.user)return;
   resetSheets();
