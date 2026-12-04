@@ -902,7 +902,9 @@ function render(){
     const lead=isL(s);
     if(!isPart&&state.tab==='home')state.tab='stat';
     const act=actAll();
-    if(act.length)h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${act.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`;
+    /* 드롭다운에는 진행 중인 챌린지만 넣는다. 지난 챌린지를 보는 중이면 그 이름을 맨 위에 비활성으로 보여
+       주어 '지금 보고 있는 화면'과 드롭다운이 어긋나지 않게 한다(다른 것을 고르면 그 챌린지로 이동). */
+    if(act.length)h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${pv?`<option value="" disabled selected>${esc(s.name)} · 지난 챌린지</option>`:''}${act.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`;
     h+=`<div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 챌린지</button><button class="ghost" data-a="m-join">초대로 참여</button>${pv?'':`<button class="ghost" data-a="m-inv">초대 링크</button>`}${past.length?`<button class="ghost" data-a="m-past">📦 지난 챌린지 (${past.length})</button>`:''}</div>
     <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'관리 리더'}</span>`:''}${pv?` <span class="badge" style="background:var(--wl);color:var(--warn);white-space:nowrap;vertical-align:2px">종료됨</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">챌린지 삭제</button>`:(isPart?`<button class="ghost btn-s" data-a="m-leave" style="flex:0 0 auto">챌린지 나가기</button>`:'')}</div>
     <div class="sub" style="margin-top:2px">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div>${pv?`<div class="sub" style="margin-top:6px">🏁 끝난 챌린지예요.${lead?' 계획에서 종료일을 오늘 뒤로 늘리면 다시 진행 중으로 돌아와요.':''}</div><div class="row" style="margin-top:8px"><button class="ghost" data-a="past-back">↩ 진행 중으로 돌아가기</button></div>`:''}</div>`;
@@ -1683,7 +1685,7 @@ document.addEventListener('change',async e=>{
     R.fileDur=await readDur(f);
     R.busy=false;render();return;
   }
-  if(t.id==='sel'){state.sid=t.value;state.pastSid='';localStorage.setItem('hj_sid',t.value);render();return}
+  if(t.id==='sel'){if(!t.value)return;state.sid=t.value;state.pastSid='';localStorage.setItem('hj_sid',t.value);render();return}
   if(t.id==='ph-file'){
     const f=t.files&&t.files[0];
     if(!f){return}
