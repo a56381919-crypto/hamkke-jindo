@@ -543,12 +543,12 @@ create trigger studies_notice_guard
 notify pgrst, 'reload schema';
 
 -- ============================================================
--- 11. 전체 수량(강의·회차·챕터·일차) 상한 1,000
---     앱 입력칸은 1~1,000만 받고 저장 전에 한 번 더 자른다(index.html).
+-- 11. 전체 수량(강의·회차·챕터·일차) 상한 500
+--     앱 입력칸은 1~500만 받고 저장 전에 한 번 더 자른다(index.html MAX_N=500).
 --     API로 직접 넣는 경우까지 막도록 DB에서도 검사한다.
 --     · 새 행(INSERT)과 '전체 수를 바꾸는' UPDATE만 검사한다.
---     · 이미 1,000을 넘는 값이 든 행(예: 푸른사자와니니 100,000,000)이 있어도
---       공지·이름 같은 다른 칸은 그대로 저장되고, 리더가 전체 수를 1,000 이하로
+--     · 예전에 1,000을 넘는 값이 든 행(예: 푸른사자와니니 100,000,000)이 있어도
+--       공지·이름 같은 다른 칸은 그대로 저장되고, 리더가 전체 수를 500 이하로
 --       고치면 통과한다. (CHECK 제약 + NOT VALID 는 그 행의 다른 칸 수정까지 막아 쓰지 않는다.)
 -- ============================================================
 create or replace function public.studies_total_lessons_limit()
@@ -559,8 +559,8 @@ set search_path = public
 as $$
 begin
   if tg_op = 'INSERT' or new.total_lessons is distinct from old.total_lessons then
-    if new.total_lessons is null or new.total_lessons < 1 or new.total_lessons > 1000 then
-      raise exception '전체 수는 1~1,000까지만 넣을 수 있어요. (받은 값: %)', new.total_lessons
+    if new.total_lessons is null or new.total_lessons < 1 or new.total_lessons > 500 then
+      raise exception '전체 횟수는 1~500까지만 넣을 수 있어요. (받은 값: %)', new.total_lessons
         using errcode = 'check_violation';
     end if;
   end if;
