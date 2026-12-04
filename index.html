@@ -47,18 +47,25 @@ button{border:0;border-radius:12px;padding:10px 14px;background:var(--g);color:#
 button:disabled{opacity:.55;cursor:not-allowed}
 button.ghost{background:var(--gl);color:var(--ink)}button.warn{background:var(--wl);color:var(--ink)}
 select,input,textarea{width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-/* iOS 사파리는 날짜 입력칸의 기본 최소 폭이 넓어서 두 칸 배치에서 서로 겹치고 카드 밖으로 넘쳤다.
-   칸(min-width:0)과 입력칸 폭을 함께 묶어 어떤 화면 폭에서도 반씩 나뉘어 들어가게 한다.
-   글자 크기는 16px 그대로 둔다(그보다 작으면 iOS가 입력칸을 눌렀을 때 화면을 확대한다). */
 .row>div,.cols>*{min-width:0}
-input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:9px 10px;text-align:center}
-input[type=date]::-webkit-date-and-time-value{text-align:center}
-@media(max-width:399px){input[type=date]{padding:9px 8px}}
-/* iOS Safari는 <input type=date> 내부(shadow DOM)에 약 175px의 최소 폭을 강제해 min-width:0·width:100%로도
-   나란히 둔 시작일·종료일이 가운데에서 겹치고 카드 오른쪽으로 넘쳤다. 좁은 화면에서는 날짜 짝을 위아래로
-   쌓아 각 칸이 카드 폭 전체를 쓰게 한다. (시작 강/끝 강 같은 숫자 칸은 나란히 있어도 넓이가 넉넉하다) */
-@media(max-width:480px){.dpair{flex-direction:column;align-items:stretch}.dpair>div{width:100%;flex:1 1 auto}}
-.dpair>div{min-width:0}
+/* 날짜 칸 ------------------------------------------------------------------
+   iOS 사파리의 <input type="date">는 shadow DOM 안에 약 175px의 최소 폭을 품고 있어서, 375px 화면에서
+   시작일·종료일을 두 칸에 나란히 두면 카드 오른쪽 밖으로 삐져나온다(그래서 전에는 세로로 쌓았다).
+   이제 보이는 칸은 일반 div(.dbox)로 그리고, 실제 <input type="date">는 그 위에 투명하게 덮어 둔다.
+   · inset:0 으로 칸을 꽉 덮으므로 어디를 눌러도 iOS 기본 날짜 피커가 그대로 뜬다.
+   · input 의 font-size 는 16px — 그보다 작으면 iOS 가 눌렀을 때 화면을 확대한다.
+   · 값 읽기·쓰기(data-a·data-f·data-v·value)는 예전 그대로 <input type="date"> 로 한다.
+   · 표시 글자는 change·input 때 .dbox 로 옮겨 적는다(syncDateBox). */
+.dwrap{position:relative;display:block;width:100%;min-width:0;max-width:100%;border-radius:12px;overflow:hidden}
+.dwrap>.dbox{display:flex;align-items:center;justify-content:center;width:100%;height:44px;padding:0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.dwrap>.dbox:empty::before{content:"날짜 선택";color:var(--sub)}
+.dwrap:focus-within>.dbox{border-color:var(--g);box-shadow:0 0 0 2px var(--gl)}
+.dwrap>input[type=date]{position:absolute;inset:0;display:block;width:100%;max-width:100%;min-width:0;height:100%;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:transparent;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
+/* 날짜 짝(시작일·종료일)은 좁은 화면에서도 한 줄에 두 칸. gap 만큼만 빠지고 정확히 반씩 나뉜다.
+   칸(min-width:0)이 있어야 .dwrap 이 자기 몫 안에서만 그려진다. */
+.dpair{display:flex;flex-wrap:nowrap;gap:8px;align-items:stretch}
+.dpair>div{flex:1 1 0;min-width:0;width:auto}
+.dpair>div>label{margin-top:0}
 label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .bar{height:14px;background:var(--gl);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
 /* 탭 줄: 캐릭터 그림(tab-challenge/tab-plan/tab-status.png) 자체에 '챌린지'·'계획'·'챌린지 현황' 글자가
@@ -422,6 +429,8 @@ function home(s){
 
 function plan(s,lead){
   const f=(v,i,k,t)=>`<input type="${t}" value="${v}" data-a="wf" data-f="${k}" data-v="${i}">`;
+  // 날짜는 보이는 .dbox + 투명 <input type=date> 오버레이로 그린다(CSS 주석 참고).
+  const d=(v,i,k,lbl)=>`<div class="dwrap"><span class="dbox">${v||''}</span><input type="date" value="${v||''}" data-a="wf" data-f="${k}" data-v="${i}" aria-label="${lbl}"></div>`;
   const mine=!lead&&planOn(s),W=lead?s.weeks:myWeeks(s),over=mine&&ownPlan(s,state.user.id);
   const tip=lead
     ?`리더만 바꿀 수 있어요. 바꾸면 바로 저장되고, 참여자의 완료 기록은 그대로 남아요.`+(planOn(s)?` 지금은 참여자도 자기 진도를 고칠 수 있게 열어 두었어요.`:'')
@@ -432,12 +441,12 @@ function plan(s,lead){
   h+=`</div>`;
   if(!lead&&!mine)return h+`<div class="card">`+W.map((w,i)=>`<div class="fi"><b>${i+1}주차</b> ${md(w.s)}~${md(w.e)} · <b>${w.a}~${uTxt(w.b,s)}</b></div>`).join('')+`</div>`;
   if(lead){
-    h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 ${uCount(s)} 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div></div>
+    h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${s.start_date||''}</span><input type="date" value="${s.start_date||''}" data-a="sf" data-f="start_date" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${s.end_date||''}</span><input type="date" value="${s.end_date||''}" data-a="sf" data-f="end_date" aria-label="챌린지 종료일"></div></div></div><label>전체 ${uCount(s)} 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div></div>
     <div class="card"><h2>일정 한꺼번에 밀기</h2><select id="shw" aria-label="어느 주차부터 밀지">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
   }else{
     h+=`<div class="card"><h2>내 진도 다시 나누기</h2><div class="sub">챌린지 기간(<span class="date">${s.start_date} ~ ${s.end_date}</span>)과 전체 ${uTag(s.total_lessons,s)}에 맞춰 주차를 새로 나눠요. 리더 계획은 그대로 두고 내 진도만 바뀌어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="mplan-auto">🔄 주차 자동 나누기</button></div></div>`;
   }
-  W.forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row dpair"><div style="flex:1"><label>시작일</label>${f(w.s,i,'s','date')}</div><div style="flex:1"><label>종료일</label>${f(w.e,i,'e','date')}</div></div><div class="row"><div style="flex:1"><label>시작 ${un(s)}</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 ${un(s)}</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i,W,!lead)}</div>`});
+  W.forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row dpair"><div><label>시작일</label>${d(w.s,i,'s',(i+1)+'주차 시작일')}</div><div><label>종료일</label>${d(w.e,i,'e',(i+1)+'주차 종료일')}</div></div><div class="row"><div style="flex:1"><label>시작 ${un(s)}</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 ${un(s)}</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i,W,!lead)}</div>`});
   return h+`<button data-a="padd">+ 주차 추가</button>`+(lead?'':`<div class="sub" style="margin-top:8px">챌린지 기간과 전체 ${uCount(s)} 수는 리더가 정해요.</div>`);
 }
 
@@ -720,7 +729,7 @@ function phsSheet(s,m){
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 첫걸음"><div class="row dpair"><div style="flex:1"><label>시작일</label><input id="n3" type="date" value="${T}"></div><div style="flex:1"><label>종료일</label><input id="n4" type="date" value="${add(T,55)}"></div></div><label>진행 단위</label><select id="n-unit">${UNITS.map(u=>`<option value="${u}">${u}</option>`).join('')}</select><label id="n5-label">전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 리더 (진도 체크 없이 관리만)</option></select>
+  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 첫걸음"><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${T}</span><input id="n3" type="date" value="${T}" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${add(T,55)}</span><input id="n4" type="date" value="${add(T,55)}" aria-label="챌린지 종료일"></div></div></div><label>진행 단위</label><select id="n-unit">${UNITS.map(u=>`<option value="${u}">${u}</option>`).join('')}</select><label id="n5-label">전체 강의 수</label><input id="n5" type="number" value="40"><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 리더 (진도 체크 없이 관리만)</option></select>
     <div style="margin-top:12px"><b style="font-size:14px">진도 운영 방식</b>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="0" checked style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>리더가 정한 진도로 진행<br><span class="sub">참여자는 진도를 바꿀 수 없어요</span></span></label>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="1" style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>참여자 스스로 진도 변경 가능<br><span class="sub">참여자가 고친 진도는 그 사람 화면에만 쓰여요</span></span></label></div>
@@ -813,6 +822,15 @@ function render(){
 }
 
 const $=id=>document.getElementById(id);
+
+/* 날짜 칸은 투명 <input type=date> 오버레이 위에 .dbox 가 글자를 대신 보여 준다.
+   날짜를 고르면(change) 또는 타이핑하면(input) .dbox 글자를 바로 맞춰 준다.
+   저장 뒤 render() 가 화면을 새로 그리므로 대부분은 그때 맞지만, 저장이 늦거나 실패해도
+   사용자가 고른 날짜가 칸에 보이도록 먼저 바꿔 둔다. */
+function syncDateBox(el){
+  const w=el&&el.closest?el.closest('.dwrap'):null;if(!w)return;
+  const b=w.querySelector('.dbox');if(b)b.textContent=el.value||'';
+}
 
 async function saveWeeks(s){
   const{error}=await sb.from('studies').update({start_date:s.start_date,end_date:s.end_date,total_lessons:s.total_lessons,weeks:s.weeks}).eq('id',s.id);
@@ -1429,10 +1447,12 @@ document.addEventListener('click',async e=>{
 /* 공지 입력칸의 글자 수를 다시 그리지 않고 바로 세어 준다(커서 위치가 튀지 않게). */
 document.addEventListener('input',e=>{
   if(e.target&&e.target.id==='noc-txt'){const c=document.getElementById('noc-count');if(c)c.textContent=e.target.value.length+'/1000'}
+  if(e.target&&e.target.type==='date')syncDateBox(e.target);
 });
 
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.type==='date')syncDateBox(t);
   if(t.id==='rec-w'){if(state.rec)state.rec.week=t.value?+t.value:null;return}
   if(t.id==='rec-t'){if(state.rec)state.rec.title=t.value.trim();return}
   if(t.id==='rec-file'){
