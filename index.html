@@ -24,7 +24,7 @@
 *{box-sizing:border-box}html,body{margin:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,Pretendard,"Apple SD Gothic Neo",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:16px;line-height:1.5;letter-spacing:0;word-spacing:normal;padding-top:env(safe-area-inset-top,0px)}
-.wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(132px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:680px;margin:0 auto;padding:14px 14px calc(112px + env(safe-area-inset-bottom,0px))}
 @media(min-width:860px){.wrap{max-width:980px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.tabs{max-width:980px;margin:0 auto;left:0;right:0;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 h1{font-size:22px;margin:4px 0 10px;color:var(--g)}h2{font-size:17px;margin:0 0 8px}
 /* 앱 이름 자리에는 로고 이미지(캐릭터 + 이름)를 넣는다. 오른쪽 새로고침·팔레트·로그아웃 버튼과
@@ -63,14 +63,16 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .bar{height:14px;background:var(--gl);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
 /* 탭 줄: 캐릭터 그림(tab-challenge/tab-plan/tab-status.png) 자체에 '챌린지'·'계획'·'챌린지 현황' 글자가
    들어 있어서 글자를 따로 쓰지 않는다. 375px 폭에서 세 그림이 한 줄에 들어가도록 높이만 묶고,
-   선택된 탭은 크림색 바탕 + 위쪽 초록 선으로, 나머지는 살짝 흐리게 두어 구분한다. */
-.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;align-items:flex-end;gap:4px;padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px));z-index:5}
+   선택된 탭은 크림색 바탕 + 위쪽 초록 선으로, 나머지는 살짝 흐리게 두어 구분한다.
+   그림 높이 52px + 위아래 여백 8px + 버튼 여백 7px = 탭 줄 전체 68px(375px 화면에서 글자가 읽히는 선).
+   .wrap 아래 여백도 탭 줄 높이에 맞춰 112px로 두어 내용 끝과 탭 사이가 44px쯤 벌어지게 한다. */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;align-items:flex-end;gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));z-index:5}
 .tabs .tabbtn{position:relative;flex:1 1 0;min-width:0;min-height:0;background:none;padding:3px 2px 4px;border-radius:14px;display:flex;align-items:center;justify-content:center;transition:background-color .15s ease,transform .15s ease}
-.tabs .tabbtn img{display:block;height:70px;width:auto;max-width:100%;filter:grayscale(.2) opacity(.62);transform:translateY(1px);transition:filter .15s ease,transform .15s ease}
+.tabs .tabbtn img{display:block;height:52px;width:auto;max-width:100%;filter:grayscale(.2) opacity(.62);transform:translateY(1px);transition:filter .15s ease,transform .15s ease}
 .tabs .tabbtn.on{background:var(--gl);box-shadow:inset 0 3px 0 var(--g)}
 .tabs .tabbtn.on img{filter:none;transform:none}
 .tabs .tabbtn .tdot{position:absolute;top:2px;right:8px;margin-left:0}
-@media(min-width:860px){.tabs .tabbtn img{height:74px}}
+@media(min-width:860px){.tabs .tabbtn img{height:56px}}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .tabs .tabbtn img{filter:grayscale(.2) brightness(.94) opacity(.66)}
 :root:not([data-theme="light"]) .tabs .tabbtn.on img{filter:drop-shadow(0 0 1px rgba(0,0,0,.35))}}
 :root[data-theme="dark"] .tabs .tabbtn img{filter:grayscale(.2) brightness(.94) opacity(.66)}
@@ -428,8 +430,8 @@ function plan(s,lead){
   h+=`</div>`;
   if(!lead&&!mine)return h+`<div class="card">`+W.map((w,i)=>`<div class="fi"><b>${i+1}주차</b> ${md(w.s)}~${md(w.e)} · <b>${w.a}~${uTxt(w.b,s)}</b></div>`).join('')+`</div>`;
   if(lead){
-    h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 ${uCount(s)} 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div><div class="sub" style="margin-top:6px">기간과 전체 ${uCount(s)} 수에 맞춰 주차를 새로 나눠요.</div></div>
-    <div class="card"><h2>일정 한꺼번에 밀기</h2><div class="sub">일정이 바뀌었을 때 쓰세요. 날짜만 움직이고 ${uCount(s)} 범위는 그대로예요.</div><label>이 주차부터 끝까지</label><select id="shw">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
+    h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div style="flex:1"><label>시작일</label><input type="date" value="${s.start_date}" data-a="sf" data-f="start_date"></div><div style="flex:1"><label>종료일</label><input type="date" value="${s.end_date}" data-a="sf" data-f="end_date"></div></div><label>전체 ${uCount(s)} 수</label><input type="number" value="${s.total_lessons}" data-a="sf" data-f="total_lessons"><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div></div>
+    <div class="card"><h2>일정 한꺼번에 밀기</h2><select id="shw" aria-label="어느 주차부터 밀지">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
   }else{
     h+=`<div class="card"><h2>내 진도 다시 나누기</h2><div class="sub">챌린지 기간(<span class="date">${s.start_date} ~ ${s.end_date}</span>)과 전체 ${uTag(s.total_lessons,s)}에 맞춰 주차를 새로 나눠요. 리더 계획은 그대로 두고 내 진도만 바뀌어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="mplan-auto">🔄 주차 자동 나누기</button></div></div>`;
   }
@@ -440,7 +442,7 @@ function plan(s,lead){
 function matrix(s,mem){
   const cw=curWeek(s),rows=mem.map(uid=>({uid,...stat(s,uid),W:weeksOf(s,uid),own:ownPlan(s,uid)})),cnt=w=>Math.max(0,w.b-w.a+1);
   const got=(uid,w)=>{const d=(state.done[s.id]&&state.done[s.id][uid])||{};let n=0;for(let k=w.a;k<=w.b;k++)if(d[k])n++;return n};
-  let h=`<div class="card"><h2>전체 현황표</h2><div class="sub" style="margin-bottom:8px">칸의 숫자 = 완료한 ${un(s)} / 그 주 목표 ${un(s)} (좌우로 밀어 보세요)</div><div class="tw"><table class="mt"><thead><tr><th class="nm">이름</th><th>진도</th><th>상태</th>${s.weeks.map((w,i)=>`<th class="${i===cw?'cw':''}">${i+1}주<br><span class="sub">${w.a}~${w.b}</span></th>`).join('')}</tr></thead><tbody>`;
+  let h=`<div class="card"><h2>전체 현황표</h2><div class="tw"><table class="mt"><thead><tr><th class="nm">이름</th><th>진도</th><th>상태</th>${s.weeks.map((w,i)=>`<th class="${i===cw?'cw':''}">${i+1}주<br><span class="sub">${w.a}~${w.b}</span></th>`).join('')}</tr></thead><tbody>`;
   rows.forEach(r=>{h+=`<tr><td class="nm">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${r.own?' <span style="font-size:11px;font-weight:700;color:var(--bk)">자율</span>':''}</td><td><b>${r.pct}%</b></td><td><span class="badge b-${r.label}">${r.label}</span></td>${s.weeks.map((w,i)=>{const ww=r.W[i];if(!ww)return'<td>–</td>';const n=got(r.uid,ww),t=cnt(ww),c=t&&n>=t?'f':n>0?'p':ww.s<=T?'z':'';return`<td class="${c}">${n}/${t}</td>`}).join('')}</tr>`});
   const avg=Math.round(rows.reduce((a,r)=>a+r.pct,0)/(rows.length||1));
   h+=`</tbody><tfoot><tr><td class="nm">전체</td><td>${avg}%</td><td></td>${s.weeks.map(w=>`<td>${mem.filter(uid=>cnt(w)&&got(uid,w)>=cnt(w)).length}명 완료</td>`).join('')}</tr></tfoot></table></div><div class="row" style="margin-top:10px;gap:6px"><span class="badge b-정상">전부 완료</span><span class="badge b-앞섬">일부 완료</span><span class="badge b-지연">아직 0${un(s)}</span></div>${rows.some(r=>r.own)?`<div class="sub" style="margin-top:6px">자율 = 참여자가 스스로 정한 진도예요. 그 줄의 칸 숫자는 그 참여자의 주차를 기준으로 세요.</div>`:''}</div>`;
@@ -453,11 +455,11 @@ function feats(s){
     return `<div class="row sp" style="gap:8px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1 1 auto;min-width:0"><b>${icon} ${label}</b></div><button class="${on?'':'ghost'} btn-s" data-a="tg" data-v="${k}" aria-pressed="${on?'true':'false'}" style="flex:0 0 auto;min-width:64px">${on?'켜짐':'꺼짐'}</button></div>`;
   };
   const seg=(a,opts,cv)=>`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:nowrap">${opts.map(o=>`<button class="btn-s ${o[0]===cv?'':'ghost'}" data-a="${a}" data-v="${o[0]}" aria-pressed="${o[0]===cv?'true':'false'}" style="flex:1 1 0;min-width:0;padding:3px 4px">${o[1]}</button>`).join('')}</div>`;
-  return `<div class="card"><h2>⚙️ 챌린지 기능 설정</h2><div class="sub" style="margin-bottom:2px">필요한 기능만 켜 두세요. 끄면 참여자 화면에서도 사라지지만, 이미 쌓인 기록은 그대로 남아요.</div>
+  return `<div class="card"><h2>⚙️ 챌린지 기능 설정</h2>
   ${row('enable_recording','🎙️','읽기 녹음')}
   ${row('enable_photo','📷','사진 인증')}
-  <div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row sp" style="gap:8px"><b>🗓 진도 변경 권한</b><span class="sub">지금: ${planOn(s)?'참여자 변경 가능':'리더 고정'}</span></div>${seg('planmode',[['0','리더 고정'],['1','참여자 변경']],planOn(s)?'1':'0')}<div class="sub" style="margin-top:6px;word-break:keep-all">참여자가 고친 진도는 그 사람 화면에만 쓰이고, 리더 계획은 그대로예요.</div></div>
-  <div style="padding:9px 0;border-top:1px solid var(--line)"><div class="row sp" style="gap:8px"><b>🔢 진행 단위</b><span class="sub">지금: ${un(s)}</span></div>${seg('unit',UNITS.map(u=>[u,u]),un(s))}<div class="sub" style="margin-top:6px;word-break:keep-all">주차마다 오가는 단위예요. 바꿔도 번호와 완료 기록은 그대로예요.</div></div></div>`;
+  <div style="padding:9px 0;border-top:1px solid var(--line)"><b>🗓 진도 변경 권한</b>${seg('planmode',[['0','리더 고정'],['1','참여자 변경']],planOn(s)?'1':'0')}</div>
+  <div style="padding:9px 0;border-top:1px solid var(--line)"><b>🔢 진행 단위</b>${seg('unit',UNITS.map(u=>[u,u]),un(s))}</div></div>`;
 }
 
 function status(s,lead){
