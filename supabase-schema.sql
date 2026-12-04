@@ -573,3 +573,169 @@ create trigger studies_total_lessons_limit
   for each row execute function public.studies_total_lessons_limit();
 
 notify pgrst, 'reload schema';
+
+-- ============================================================
+-- 12. 참여자 '챌린지 나가기' · 리더 '참여자 내보내기'
+--     참여자 한 사람이 챌린지를 떠날 때(본인 나가기 / 리더가 내보내기) 그 사람의
+--     study_members 행 + 이 챌린지 안의 본인 기록(completions, study_recordings,
+--     study_photos, study_feedbacks)을 함수 하나에서 원자적으로 지운다.
+--     Storage 파일은 경로만 돌려주고 앱이 Storage API 로 지운다.
+--     실제 적용본: migrations/2026-12-04-leave-kick-member.sql
+-- ============================================================
+create or replace function public.study_leader_id(p_study_id uuid)
+returns uuid
+language sql
+security definer
+set search_path = public
+as $$
+  select leader_id from public.studies where id = p_study_id;
+$$;
+
+grant execute on function public.study_leader_id(uuid) to authenticated;
+
+create or replace function public.leave_study(p_study_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_lead uuid;
+  v_name text;
+  v_rec  text[] := '{}';
+  v_ph   text[] := '{}';
+  v_comp int := 0;
+  v_fb   int := 0;
+begin
+  if v_uid is null then
+    raise exception '로그인이 필요해요.' using errcode = 'insufficient_privilege';
+  end if;
+
+  select s.leader_id, s.name into v_lead, v_name
+  from public.studies s where s.id = p_study_id;
+
+  if v_lead is null then
+    return jsonb_build_object('ok', false, 'error', '챌린지를 찾을 수 없어요.');
+  end if;
+  if v_lead = v_uid then
+    return jsonb_build_object('ok', false, 'error', '리더는 이 챌린지에서 나갈 수 없어요. 챌린지를 정리하려면 삭제해 주세요.');
+  end if;
+  if not exists (select 1 from public.study_members m
+                 where m.study_id = p_study_id and m.user_id = v_uid) then
+    return jsonb_build_object('ok', false, 'error', '이미 이 챌린지의 참여자가 아니에요.');
+  end if;
+
+  select coalesce(array_agg(r.storage_path), '{}') into v_rec
+  from public.study_recordings r
+  where r.study_id = p_study_id and r.user_id = v_uid and r.storage_path is not null;
+
+  select coalesce(array_agg(p.storage_path), '{}') into v_ph
+  from public.study_photos p
+  where p.study_id = p_study_id and p.user_id = v_uid and p.storage_path is not null;
+
+  delete from public.completions where study_id = p_study_id and user_id = v_uid;
+  get diagnostics v_comp = row_count;
+
+  delete from public.study_recordings where study_id = p_study_id and user_id = v_uid;
+  delete from public.study_photos     where study_id = p_study_id and user_id = v_uid;
+  delete from public.study_feedbacks
+  where study_id = p_study_id and (recipient_id = v_uid or sender_id = v_uid);
+  get diagnostics v_fb = row_count;
+
+  delete from public.study_members where study_id = p_study_id and user_id = v_uid;
+
+  return jsonb_build_object(
+    'ok', true, 'name', v_name,
+    'recordings', to_jsonb(v_rec), 'photos', to_jsonb(v_ph),
+    'completions', v_comp, 'feedbacks', v_fb);
+end;
+$$;
+
+create or replace function public.kick_study_member(p_study_id uuid, p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_lead uuid;
+  v_name text;
+  v_rec  text[] := '{}';
+  v_ph   text[] := '{}';
+  v_comp int := 0;
+  v_fb   int := 0;
+begin
+  if v_uid is null then
+    raise exception '로그인이 필요해요.' using errcode = 'insufficient_privilege';
+  end if;
+
+  select s.leader_id, s.name into v_lead, v_name
+  from public.studies s where s.id = p_study_id;
+
+  if v_lead is null then
+    return jsonb_build_object('ok', false, 'error', '챌린지를 찾을 수 없어요.');
+  end if;
+  if v_lead <> v_uid then
+    return jsonb_build_object('ok', false, 'error', '리더만 참여자를 내보낼 수 있어요.');
+  end if;
+  if p_user_id is null then
+    return jsonb_build_object('ok', false, 'error', '내보낼 참여자를 찾을 수 없어요.');
+  end if;
+  if p_user_id = v_lead then
+    return jsonb_build_object('ok', false, 'error', '리더는 자기 자신을 내보낼 수 없어요.');
+  end if;
+  if not exists (select 1 from public.study_members m
+                 where m.study_id = p_study_id and m.user_id = p_user_id) then
+    return jsonb_build_object('ok', false, 'error', '이미 이 챌린지의 참여자가 아니에요.');
+  end if;
+
+  select coalesce(array_agg(r.storage_path), '{}') into v_rec
+  from public.study_recordings r
+  where r.study_id = p_study_id and r.user_id = p_user_id and r.storage_path is not null;
+
+  select coalesce(array_agg(p.storage_path), '{}') into v_ph
+  from public.study_photos p
+  where p.study_id = p_study_id and p.user_id = p_user_id and p.storage_path is not null;
+
+  delete from public.completions where study_id = p_study_id and user_id = p_user_id;
+  get diagnostics v_comp = row_count;
+
+  delete from public.study_recordings where study_id = p_study_id and user_id = p_user_id;
+  delete from public.study_photos     where study_id = p_study_id and user_id = p_user_id;
+  delete from public.study_feedbacks
+  where study_id = p_study_id and (recipient_id = p_user_id or sender_id = p_user_id);
+  get diagnostics v_fb = row_count;
+
+  delete from public.study_members where study_id = p_study_id and user_id = p_user_id;
+
+  return jsonb_build_object(
+    'ok', true, 'name', v_name,
+    'recordings', to_jsonb(v_rec), 'photos', to_jsonb(v_ph),
+    'completions', v_comp, 'feedbacks', v_fb);
+end;
+$$;
+
+revoke all on function public.leave_study(uuid) from public;
+revoke all on function public.kick_study_member(uuid, uuid) from public;
+grant execute on function public.leave_study(uuid) to authenticated;
+grant execute on function public.kick_study_member(uuid, uuid) to authenticated;
+
+-- RLS 도 같은 규칙으로 맞춘다.
+drop policy if exists "members_delete_self" on public.study_members;
+create policy "members_delete_self" on public.study_members
+  for delete to authenticated
+  using (user_id = auth.uid() and not public.is_study_leader(study_id));
+
+drop policy if exists "members_delete_leader" on public.study_members;
+create policy "members_delete_leader" on public.study_members
+  for delete to authenticated
+  using (public.is_study_leader(study_id) and user_id <> public.study_leader_id(study_id));
+
+drop policy if exists "feedbacks_delete_own" on public.study_feedbacks;
+create policy "feedbacks_delete_own" on public.study_feedbacks
+  for delete to authenticated
+  using (recipient_id = auth.uid());
+
+notify pgrst, 'reload schema';

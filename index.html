@@ -62,6 +62,11 @@ select,input,textarea{width:100%;min-width:0;max-width:100%;padding:10px;border:
 .dwrap:focus-within{box-shadow:0 0 0 2px var(--gl)}
 .dwrap:focus-within>.dbox{border-color:var(--g)}
 .dwrap>input[type=date]{position:absolute;inset:0;display:block;width:100%;max-width:100%;min-width:0;height:100%;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:transparent;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
+/* 안드로이드 크롬·삼성 인터넷은 <input type=date> 의 본문을 누르면 연/월/일 칸에 커서만 잡히고
+   달력은 열리지 않는다. 달력 아이콘(::-webkit-calendar-picker-indicator)을 input 전체에 펼쳐
+   두면 칸 어디를 눌러도 달력이 열린다(아이콘 자체는 투명). iOS 사파리는 이 의사 요소를 쓰지
+   않으므로 영향이 없고, 그쪽은 네이티브 날짜 휠이 그대로 뜬다. */
+.dwrap>input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
 /* 날짜 짝(시작일·종료일)은 좁은 화면에서도 한 줄에 두 칸. gap 만큼만 빠지고 정확히 반씩 나뉜다.
    칸(min-width:0)이 있어야 .dwrap 이 자기 몫 안에서만 그려진다. */
 .dpair{display:flex;flex-wrap:nowrap;gap:8px;align-items:stretch}
@@ -158,6 +163,7 @@ let state={
   tab:'home',
   modal:null,
   sid:localStorage.getItem('hj_sid')||'',
+  pastSid:'',
   msg:'',
   merr:'',
   busy:false,
@@ -195,7 +201,22 @@ function autoWeeks(st,en,tot){
   return w;
 }
 
-const cur=()=>state.studies.find(s=>s.id===state.sid)||state.studies[0];
+/* ---------- 📦 지난 챌린지 ----------
+   끝난 챌린지는 상단 드롭다운에서 빼고 '지난 챌린지' 목록에 모아 둔다.
+   · 오늘 날짜는 한국 시간(KST) 기준. KST 는 서머타임이 없어 +9시간으로 계산하면 기기 시간대와
+     상관없이 정확하다.
+   · end_date 가 오늘보다 앞이면(end_date < 오늘) 지난 챌린지다. 오늘이 마지막 날이면 아직 진행 중.
+   · state.pastSid 에 값이 있으면 그 지난 챌린지를 열어 보는 중이고, 없으면 진행 중인 챌린지를 본다.
+     (리더가 계획에서 종료일을 오늘 이후로 늘리면 end_date 가 바뀌어 자동으로 진행 중으로 돌아온다.) */
+const kstToday=()=>{const d=new Date(Date.now()+9*36e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')};
+const isPast=s=>!!(s&&s.end_date&&s.end_date<kstToday());
+const actAll=()=>state.studies.filter(s=>!isPast(s));
+const pastAll=()=>state.studies.filter(isPast).sort((a,b)=>a.end_date<b.end_date?1:a.end_date>b.end_date?-1:0);
+const cur=()=>{
+  if(state.pastSid){const p=state.studies.find(s=>s.id===state.pastSid);if(p)return p}
+  const A=actAll();
+  return A.find(s=>s.id===state.sid)||A[0]||null;
+};
 const isL=s=>s&&state.user&&s.leader_id===state.user.id;
 /* 진도(계획) 변경 권한
    - planOn(s): 리더가 '참여자 스스로 진도 변경 가능'을 켜 두었는지
@@ -506,7 +527,9 @@ function status(s,lead){
     const rbtn=lead&&r.uid!==state.user.id&&recOn(s)?`<button class="${rpend?'':'ghost'} btn-s" data-a="recs" data-v="${r.uid}" title="읽기 녹음 ${rl.length}개 · 확인 안 함 ${rpend}개">🎙️ ${rpend||rl.length}</button>`:'';
     const pl=lead?photoFor(s,r.uid):[],ppend=pl.filter(x=>!x.is_checked&&x.storage_path).length;
     const pbtn=lead&&r.uid!==state.user.id&&phOn(s)?`<button class="${ppend?'':'ghost'} btn-s" data-a="phs" data-v="${r.uid}" title="사진 인증 ${pl.length}장 · 확인 안 함 ${ppend}장">📷 ${ppend||pl.length}</button>`:'';
-    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${planMark(s,r.uid)}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
+    /* 리더는 자기 자신을 내보낼 수 없다. 리더가 아닌 참여자 줄에만 내보내기 버튼을 둔다. */
+    const kbtn=lead&&r.uid!==s.leader_id?`<button class="ghost btn-s" data-a="kick-open" data-v="${r.uid}" title="${esc(nameOf(r.uid))} 님을 챌린지에서 내보내기">내보내기</button>`:'';
+    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${planMark(s,r.uid)}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}${kbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
@@ -799,6 +822,33 @@ function modal(s){
   else if(m.t==='recs')b=recsSheet(s,m);
   else if(m.t==='ph')b=phSheet(s);
   else if(m.t==='phs')b=phsSheet(s,m);
+  else if(m.t==='past'){
+    const list=pastAll();
+    b=`<h2>📦 지난 챌린지</h2><div class="sub" style="margin-bottom:4px">끝난 챌린지 ${list.length}개예요. 열어서 그때의 진도·피드백·현황을 볼 수 있어요.</div>`;
+    b+=list.length?pastRows():`<div class="sub">아직 끝난 챌린지가 없어요.</div>`;
+    b+=`<div class="row" style="margin-top:14px"><button class="ghost" data-a="x">닫기</button></div>`;
+  }
+  else if(m.t==='leave'){
+    if(!s||isL(s))return'';
+    const uid=state.user.id,dn=Object.keys((state.done[s.id]&&state.done[s.id][uid])||{}).length,rl=recMine(s),pl=photoMine(s);
+    const rn=rl.filter(r=>r.storage_path).length,pn=pl.filter(p=>p.storage_path).length;
+    const fbn=fbAll(s).filter(f=>f.recipient_id===uid||f.sender_id===uid).length;
+    b=`<h2>챌린지에서 나갈까요?</h2><div class="sub">정말 이 챌린지에서 나갈까요? 내 진도·녹음·사진 기록도 함께 삭제됩니다.</div>
+    <div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>${esc(s.name)}에서 함께 지워지는 것</b></div><div class="fi sub">✅ 내 진도 기록 ${dn}개</div><div class="fi sub">🎙️ 내 읽기 녹음 ${rl.length}개${rn?` (파일 ${rn}개 포함)`:''}</div><div class="fi sub">📷 내 사진 인증 ${pl.length}장${pn?` (사진 ${pn}장 포함)`:''}</div><div class="fi sub">💬 내가 주고받은 피드백 ${fbn}개</div></div>
+    <div class="sub" style="margin-top:10px">나중에 같은 초대 코드로 다시 들어올 수는 있지만, 지운 기록은 돌아오지 않아요.</div>${err}
+    <div class="row" style="margin-top:14px"><button class="warn" data-a="leave-go" ${state.busy?'disabled':''}>${state.busy?'나가는 중...':'나가기'}</button><button class="ghost" data-a="x">취소</button></div>`;
+  }
+  else if(m.t==='kick'){
+    if(!s||!isL(s)||!m.uid)return'';
+    const uid=m.uid,nm=nameOf(uid),rl=recFor(s,uid),pl=photoFor(s,uid);
+    const dn=Object.keys((state.done[s.id]&&state.done[s.id][uid])||{}).length;
+    const rn=rl.filter(r=>r.storage_path).length,pn=pl.filter(p=>p.storage_path).length;
+    const fbn=fbAll(s).filter(f=>f.recipient_id===uid||f.sender_id===uid).length;
+    b=`<h2>${esc(nm)} 님을 내보낼까요?</h2><div class="sub">${esc(nm)} 님을 챌린지에서 내보낼까요? 이 참여자의 진도·녹음·사진 기록도 함께 삭제됩니다.</div>
+    <div class="card" style="margin-top:10px;background:var(--wl);border-color:var(--warn)"><div class="fi"><b>${esc(nm)} 님에게서 함께 지워지는 것</b></div><div class="fi sub">✅ 진도 기록 ${dn}개</div><div class="fi sub">🎙️ 읽기 녹음 ${rl.length}개${rn?` (파일 ${rn}개 포함)`:''}</div><div class="fi sub">📷 사진 인증 ${pl.length}장${pn?` (사진 ${pn}장 포함)`:''}</div><div class="fi sub">💬 주고받은 피드백 ${fbn}개</div></div>
+    <div class="sub" style="margin-top:10px">내보낸 사람은 다시 초대 코드로 들어올 수 있지만, 지운 기록은 돌아오지 않아요.</div>${err}
+    <div class="row" style="margin-top:14px"><button class="warn" data-a="kick-go" data-v="${uid}" ${state.busy?'disabled':''}>${state.busy?'내보내는 중...':'내보내기'}</button><button class="ghost" data-a="x">취소</button></div>`;
+  }
   else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 ${uCount(s)} 수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
   else if(m.t==='skin')b=skinUI();
   else if(m.t==='les'){
@@ -818,6 +868,20 @@ function sizeBanner(s,lead){
   return `<div class="card" style="background:var(--wl);border-color:var(--warn)"><div class="row sp" style="gap:6px;align-items:flex-start"><b style="flex:1 1 auto;min-width:0;word-break:keep-all">⚠️ 설정한 수량이 너무 커요</b>${lead?`<button class="btn-s" data-a="fix-go" style="flex:0 0 auto">계획에서 고치기</button>`:''}</div><div class="sub" style="margin-top:4px;color:var(--ink)">설정한 수량이 너무 커서 1,000까지만 표시해요. 계획에서 수정하거나 챌린지를 정리해 주세요.</div><div class="sub" style="margin-top:4px">지금 저장된 값: 전체 <b>${tot}${un(s)}</b>${bw>MAX_N?` · 주차 끝 번호 ${numFmt(bw)}`:''} (1~${numFmt(MAX_N)}까지 가능)${lead?`<br>「계획」에서 전체 수를 ${numFmt(MAX_N)} 이하로 고치고 「주차 자동 나누기」를 누르면 깔끔해져요.`:''}</div></div>`;
 }
 
+/* ---------- 📦 지난 챌린지 목록 ----------
+   목록 카드와 모달이 같은 줄 모양을 쓴다. 끝난 챌린지가 하나도 없으면 아예 그리지 않는다. */
+function pastRows(){
+  let h='';
+  pastAll().forEach(x=>{
+    const m=(state.members[x.id]||[]).length;
+    h+=`<div class="fi"><div class="row sp" style="gap:8px;align-items:flex-start;flex-wrap:nowrap"><div style="flex:1 1 auto;min-width:0"><b style="word-break:keep-all;overflow-wrap:anywhere">${esc(x.name)}</b><div class="sub" style="margin-top:2px">📖 ${esc(x.book)}</div><div class="sub"><span class="date">${x.start_date} ~ ${x.end_date}</span> · 참여자 ${m}명</div></div><button class="ghost btn-s" data-a="past-open" data-v="${x.id}" style="flex:0 0 auto">열어 보기</button></div></div>`;
+  });
+  return h;
+}
+function pastCard(){
+  return `<div class="card"><h2>📦 지난 챌린지 (${pastAll().length})</h2><div class="sub" style="margin-bottom:4px">끝난 챌린지예요. 열어서 그때의 진도·피드백·현황을 볼 수 있어요.</div>${pastRows()}</div>`;
+}
+
 function render(){
   applyPf();
   const A=document.getElementById('app');
@@ -825,19 +889,23 @@ function render(){
   if(!state.user){A.innerHTML=renderAuth();return}
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   const isPart=s?mem.includes(state.user.id):true;
+  const past=pastAll(),pv=s?isPast(s):false;
   const unread=s?fbUnread(s):0;
   let h=`<div class="brandbar"><img class="brand" src="/logo.png" alt="함께챌린지" width="298" height="84" role="button" tabindex="0" aria-label="홈으로 이동" data-a="home-go"><div class="row" style="margin-left:auto;flex:0 0 auto"><button class="ghost" data-a="refresh" title="새로고침" aria-label="새로고침" style="display:inline-flex;align-items:center;justify-content:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1.02 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button><button class="ghost" data-a="m-skin">🎨</button><button class="ghost" data-a="logout">로그아웃</button></div></div>`;
   h+=`<div class="sub" style="margin:2px 0 10px;text-align:right">안녕하세요, <b>${esc(nameOf(state.user.id))}</b> 님</div>`;
   if(!s){
-    h+=`<div class="card"><p>아직 참여 중인 챌린지가 없어요.</p><div class="row"><button data-a="m-new">+ 새 챌린지 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
+    h+=`<div class="card"><p>아직 진행 중인 챌린지가 없어요.</p>${past.length?`<div class="sub" style="margin:-4px 0 10px">지난 챌린지는 아래에서 열어 볼 수 있어요.</div>`:''}<div class="row"><button data-a="m-new">+ 새 챌린지 만들기</button><button class="ghost" data-a="m-join">초대 코드로 참여</button></div></div>`;
+    if(past.length)h+=pastCard();
   }else{
-    state.sid=s.id;localStorage.setItem('hj_sid',s.id);
+    /* 진행 중인 챌린지를 볼 때만 마지막에 보던 챌린지로 기억한다(지난 챌린지를 보는 중이면 그대로 둔다). */
+    if(!pv){state.sid=s.id;localStorage.setItem('hj_sid',s.id);}
     const lead=isL(s);
     if(!isPart&&state.tab==='home')state.tab='stat';
-    h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${state.studies.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 챌린지</button><button class="ghost" data-a="m-join">초대로 참여</button><button class="ghost" data-a="m-inv">초대 링크</button></div>
-    <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'관리 리더'}</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">챌린지 삭제</button>`:''}</div>
-    <div class="sub" style="margin-top:2px">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div></div>`;
+    const act=actAll();
+    if(act.length)h+=`<div class="row" style="margin-bottom:10px"><select id="sel" style="flex:1">${act.map(x=>`<option value="${x.id}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`;
+    h+=`<div class="row" style="margin-bottom:12px"><button data-a="m-new">+ 새 챌린지</button><button class="ghost" data-a="m-join">초대로 참여</button>${pv?'':`<button class="ghost" data-a="m-inv">초대 링크</button>`}${past.length?`<button class="ghost" data-a="m-past">📦 지난 챌린지 (${past.length})</button>`:''}</div>
+    <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'관리 리더'}</span>`:''}${pv?` <span class="badge" style="background:var(--wl);color:var(--warn);white-space:nowrap;vertical-align:2px">종료됨</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">챌린지 삭제</button>`:(isPart?`<button class="ghost btn-s" data-a="m-leave" style="flex:0 0 auto">챌린지 나가기</button>`:'')}</div>
+    <div class="sub" style="margin-top:2px">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div>${pv?`<div class="sub" style="margin-top:6px">🏁 끝난 챌린지예요.${lead?' 계획에서 종료일을 오늘 뒤로 늘리면 다시 진행 중으로 돌아와요.':''}</div><div class="row" style="margin-top:8px"><button class="ghost" data-a="past-back">↩ 진행 중으로 돌아가기</button></div>`:''}</div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     h+=sizeBanner(s,lead);
     h+=noticeCard(s,lead);
@@ -1013,6 +1081,15 @@ async function recSubmit(s){
   }
 }
 
+/* 나가기·내보내기 뒤 Storage 에 남은 파일을 지운다.
+   서버(RPC)가 돌려준 경로만 지우므로 다른 사람 파일은 건드리지 않는다. 지우지 못한 개수를 돌려준다. */
+async function purgeFiles(r){
+  const rec=(r&&r.recordings)||[],ph=(r&&r.photos)||[];let bad=0;
+  if(rec.length){const{error}=await sb.storage.from('study-recordings').remove(rec);if(error)bad+=rec.length}
+  if(ph.length){const{error}=await sb.storage.from('study-photos').remove(ph);if(error)bad+=ph.length}
+  return bad;
+}
+
 function resetSheets(){
   if(state.modal&&state.modal.t==='rec'){recCleanup();state.rec=null}
   if(state.modal&&state.modal.t==='ph')phCleanup();
@@ -1026,6 +1103,7 @@ function closeModal(){resetSheets();render()}
 function goHome(){
   if(!state.user)return;
   resetSheets();
+  state.pastSid='';
   const s=cur(),mem=s?(state.members[s.id]||[]):[];
   state.tab=(s&&mem.includes(state.user.id))?'home':'stat';
   state.msg='';
@@ -1274,6 +1352,84 @@ document.addEventListener('click',async e=>{
   if(a.startsWith('m-')){state.modal={t:a.slice(2)};state.merr='';render();return}
   if(a==='les'){state.modal={t:'les',n:+v};state.merr='';render();return}
 
+  /* ---------- 📦 지난 챌린지 ---------- */
+  if(a==='past-open'){
+    const p=state.studies.find(x=>x.id===v);
+    if(!p||!isPast(p))return;
+    resetSheets();
+    state.pastSid=p.id;state.msg='';
+    state.tab=(state.members[p.id]||[]).includes(state.user.id)?'home':'stat';
+    render();window.scrollTo(0,0);return;
+  }
+  if(a==='past-back'){
+    resetSheets();
+    state.pastSid='';
+    const next=actAll()[0]||null;
+    state.sid=next?next.id:'';
+    state.tab=next?((state.members[next.id]||[]).includes(state.user.id)?'home':'stat'):'home';
+    render();window.scrollTo(0,0);return;
+  }
+
+  /* ---------- 🚪 챌린지 나가기 · 참여자 내보내기 ----------
+     DB 함수(leave_study / kick_study_member)가 참여 행과 그 챌린지 안의 기록을 한 번에 지우고,
+     지울 파일 경로를 돌려주면 그 경로로 Storage 파일을 지운다. 권한 검사는 서버가 다시 한다. */
+  if(a==='kick-open'){
+    if(!isL(s)||!v||v===s.leader_id)return;
+    state.modal={t:'kick',uid:v};state.merr='';state.busy=false;render();return;
+  }
+  if(a==='leave-go'){
+    if(!s||isL(s)||state.busy)return;
+    const sid=s.id,snm=s.name;
+    state.busy=true;state.merr='';render();
+    try{
+      const{data,error}=await sb.rpc('leave_study',{p_study_id:sid});
+      if(error)throw error;
+      if(!data||!data.ok)throw new Error((data&&data.error)||'나가지 못했어요.');
+      const left=await purgeFiles(data);
+      state.studies=state.studies.filter(x=>x.id!==sid);
+      delete state.members[sid];delete state.done[sid];delete state.feedbacks[sid];
+      delete state.recs[sid];delete state.photos[sid];delete state.mplan[sid];
+      if(state.pastSid===sid)state.pastSid='';
+      const next=actAll()[0]||null;
+      state.sid=next?next.id:'';
+      if(next)localStorage.setItem('hj_sid',next.id);else localStorage.removeItem('hj_sid');
+      state.tab=next?((state.members[next.id]||[]).includes(state.user.id)?'home':'stat'):'home';
+      state.busy=false;state.modal=null;state.merr='';
+      state.msg=`'${snm}'에서 나왔어요.`+(left?' 사진·녹음 파일 일부는 나중에 다시 정리할게요.':'');
+      render();window.scrollTo(0,0);return;
+    }catch(e){
+      state.busy=false;
+      state.merr='나가지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
+      render();return;
+    }
+  }
+  if(a==='kick-go'){
+    if(!isL(s)||!state.modal||!state.modal.uid||state.busy)return;
+    const uid=state.modal.uid;
+    if(uid===s.leader_id)return;
+    const sid=s.id,nm=nameOf(uid);
+    state.busy=true;state.merr='';render();
+    try{
+      const{data,error}=await sb.rpc('kick_study_member',{p_study_id:sid,p_user_id:uid});
+      if(error)throw error;
+      if(!data||!data.ok)throw new Error((data&&data.error)||'내보내지 못했어요.');
+      const left=await purgeFiles(data);
+      state.members[sid]=(state.members[sid]||[]).filter(x=>x!==uid);
+      if(state.done[sid])delete state.done[sid][uid];
+      if(state.recs[sid])state.recs[sid]=state.recs[sid].filter(r=>r.user_id!==uid);
+      if(state.photos[sid])state.photos[sid]=state.photos[sid].filter(p=>p.user_id!==uid);
+      if(state.feedbacks[sid])state.feedbacks[sid]=state.feedbacks[sid].filter(f=>f.recipient_id!==uid&&f.sender_id!==uid);
+      if(state.mplan[sid])delete state.mplan[sid][uid];
+      state.busy=false;state.modal=null;state.merr='';
+      state.msg=`${nm} 님을 내보냈어요.`+(left?' 사진·녹음 파일 일부는 나중에 다시 정리할게요.':'');
+      render();return;
+    }catch(e){
+      state.busy=false;
+      state.merr='내보내지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
+      render();return;
+    }
+  }
+
   if(a==='fb-col'){localStorage.setItem(fbcKey(s),v==='1'?'1':'0');render();return}
   if(a==='noc-col'){if(!s)return;localStorage.setItem(nocKey(s),v==='1'?'1':'0');render();return}
   if(a==='noc-edit'){
@@ -1400,7 +1556,7 @@ document.addEventListener('click',async e=>{
     }else{
       state.tab='stat';
     }
-    state.sid=ns.id;localStorage.setItem('hj_sid',ns.id);state.modal=null;state.merr='';
+    state.sid=ns.id;localStorage.setItem('hj_sid',ns.id);state.modal=null;state.merr='';state.pastSid='';
     state.msg='챌린지가 만들어졌어요! 초대 링크로 아이들을 불러 보세요.';
     await loadAll();return;
   }
@@ -1411,7 +1567,7 @@ document.addEventListener('click',async e=>{
     if(!code){state.merr='초대 코드를 입력해 주세요.';render();return}
     const{data:jr,error}=await sb.rpc('join_study_by_code',{p_code:code});
     if(error||!jr||!jr.ok){state.merr=(jr&&jr.error)||'코드를 찾을 수 없어요.';render();return}
-    state.sid=jr.study_id;localStorage.setItem('hj_sid',jr.study_id);state.modal=null;state.merr='';
+    state.sid=jr.study_id;localStorage.setItem('hj_sid',jr.study_id);state.modal=null;state.merr='';state.pastSid='';
     state.msg=`'${jr.name}'에 참여했어요!`;
     await loadAll();return;
   }
@@ -1460,7 +1616,8 @@ document.addEventListener('click',async e=>{
     delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];delete state.recs[s.id];delete state.photos[s.id];
     try{localStorage.removeItem(fbcKey(s))}catch(e){}
     try{localStorage.removeItem(nocKey(s))}catch(e){}
-    const next=state.studies[0];
+    const next=actAll()[0]||null;
+    state.pastSid='';
     state.sid=next?next.id:'';
     if(next)localStorage.setItem('hj_sid',next.id);else localStorage.removeItem('hj_sid');
     state.tab=next?(state.tab==='home'&&!(state.members[next.id]||[]).includes(state.user.id)?'stat':state.tab):'home';
@@ -1478,6 +1635,20 @@ document.addEventListener('click',async e=>{
     W.splice(+v,1);
     await saveMyPlan(s,W);render();return;
   }
+});
+
+/* 안드로이드 크롬·삼성 인터넷에서 날짜 칸을 눌렀을 때 달력이 열리게 한다.
+   · input 전체를 달력 아이콘 영역으로 펼쳐 두었으므로(CSS) 대부분은 그것만으로 열린다.
+   · 그래도 본문 탭으로만 끝나는 경우가 있어 showPicker() 를 한 번 더 불러 준다.
+     showPicker 는 사용자가 누른 그 순간에만 열리고(아니면 예외), iOS 사파리처럼 함수가 없거나
+     이미 네이티브 피커가 열린 경우에도 예외가 날 수 있어 try/catch 로 조용히 넘긴다.
+   · 고른 값은 change/input 의 syncDateBox 가 칸 글자에 그대로 반영한다. */
+document.addEventListener('click',e=>{
+  const el=e.target;
+  if(!el||el.tagName!=='INPUT'||el.type!=='date')return;
+  if(!el.closest||!el.closest('.dwrap'))return;
+  if(typeof el.showPicker!=='function')return;
+  try{el.showPicker()}catch(_){}
 });
 
 /* 공지 입력칸의 글자 수를 다시 그리지 않고 바로 세어 준다(커서 위치가 튀지 않게). */
@@ -1512,7 +1683,7 @@ document.addEventListener('change',async e=>{
     R.fileDur=await readDur(f);
     R.busy=false;render();return;
   }
-  if(t.id==='sel'){state.sid=t.value;localStorage.setItem('hj_sid',t.value);render();return}
+  if(t.id==='sel'){state.sid=t.value;state.pastSid='';localStorage.setItem('hj_sid',t.value);render();return}
   if(t.id==='ph-file'){
     const f=t.files&&t.files[0];
     if(!f){return}
