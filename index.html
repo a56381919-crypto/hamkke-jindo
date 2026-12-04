@@ -801,7 +801,7 @@ function render(){
     h+=noticeCard(s,lead);
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
     const tabList=isPart?[['home','tab-challenge','챌린지'],['plan','tab-plan','계획'],['stat','tab-status','챌린지 현황']]:[['plan','tab-plan','계획'],['stat','tab-status','챌린지 현황']];
-    h+=`<div class="tabs">${tabList.map(t=>`<button class="tabbtn ${state.tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}" aria-current="${state.tab===t[0]?'page':'false'}"><img src="/${t[1]}.png" alt="${t[2]}" width="631" height="653">${t[0]==='home'&&unread?`<span class="tdot">${unread}</span>`:''}</button>`).join('')}</div>`;
+    h+=`<div class="tabs">${tabList.map(t=>`<button class="tabbtn ${state.tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}" aria-current="${state.tab===t[0]?'page':'false'}"><img src="/${t[1]}.png" alt="${t[2]}" width="232" height="240">${t[0]==='home'&&unread?`<span class="tdot">${unread}</span>`:''}</button>`).join('')}</div>`;
   }
   if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
   h+=modal(s);
