@@ -333,6 +333,32 @@ function chk(s,i,W,mine){
 const fbcKey=s=>'hj_fbc_'+s.id;
 const fbCol=s=>localStorage.getItem(fbcKey(s))==='1';
 
+/* ---------- 📢 공지사항 ----------
+   챌린지마다 리더가 공지 하나를 올려 둔다(studies.notice). 참여자·리더 모두 상세 화면 위에서 본다.
+   · 공지가 있으면 누구에게나 카드가 보이고, 접힘 상태는 챌린지별로 기억한다(피드백 카드와 같은 방식).
+   · 공지가 없으면 참여자 화면에는 아예 자리를 차지하지 않고, 리더에게만 '공지 작성' 카드가 보인다. */
+const nocKey=s=>'hj_noc_'+s.id;
+const nocCol=s=>localStorage.getItem(nocKey(s))==='1';
+const nocTxt=s=>((s&&s.notice)||'').trim();
+
+function noticeCard(s,lead){
+  const txt=nocTxt(s);
+  if(!txt&&!lead)return'';
+  const col=txt?nocCol(s):false;
+  let h=`<div class="card"><div class="row sp" style="gap:6px"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all">📢 공지사항</h2><span class="row" style="gap:6px;flex-wrap:nowrap">`;
+  if(txt)h+=`<button class="ghost btn-s" data-a="noc-col" data-v="${col?'0':'1'}" aria-expanded="${col?'false':'true'}">${col?'펼치기':'접기'}</button>`;
+  if(lead)h+=`<button class="${txt?'ghost':''} btn-s" data-a="noc-edit">${txt?'수정':'공지 작성'}</button>`;
+  h+=`</span></div>`;
+  if(!txt)return h+`<div class="sub" style="margin-top:2px">아직 공지가 없어요. 참여자에게 알릴 내용을 적어 두면 모두의 화면 위에 보여요.</div></div>`;
+  if(col){
+    h+=`<div class="sub" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.notice_updated_at?mdT(s.notice_updated_at)+' · ':''}${esc(clip(txt.replace(/\s+/g,' '),40))}</div>`;
+  }else{
+    h+=`<div class="fb" style="margin-top:6px">${esc(txt)}</div>`;
+    if(s.notice_updated_at)h+=`<div class="sub" style="margin-top:6px">${mdT(s.notice_updated_at)} 수정</div>`;
+  }
+  return h+'</div>';
+}
+
 function fbBanner(s){
   const list=fbToMe(s);if(!list.length)return'';
   const un=list.filter(f=>!f.is_read).length,latest=list.slice(0,2),col=fbCol(s),f0=list[0];
@@ -716,6 +742,15 @@ function modal(s){
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:12px 0"><input type="checkbox" id="del-ok" ${m.ok?'checked':''} style="width:22px;height:22px;flex:0 0 auto;margin-top:1px;padding:0"> <span>위 내용을 확인했고, 이 챌린지를 삭제합니다.</span></label>${err}
     <div class="row" style="margin-top:8px"><button class="warn" data-a="del-go" ${m.ok&&!state.busy?'':'disabled'}>${state.busy?'삭제 중...':'챌린지 삭제'}</button><button class="ghost" data-a="x">취소</button></div>`;
   }
+  else if(m.t==='notice'){
+    if(!isL(s))return'';
+    const has=!!nocTxt(s);
+    b=`<h2>📢 공지사항 ${has?'수정':'작성'}</h2><div class="sub">이 챌린지 참여자 모두에게 보여요. 줄바꿈도 쓴 그대로 보입니다.</div>
+    <label>공지 내용 <span id="noc-count" style="font-weight:400;color:var(--sub)">${(m.draft||'').length}/1000</span></label>
+    <textarea id="noc-txt" rows="7" maxlength="1000" placeholder="예: 이번 주는 2주차예요. 12/7(월)부터 시작하고, 읽기 녹음은 30분 이상 올려 주세요.">${esc(m.draft||'')}</textarea>${err}
+    <div class="row" style="margin-top:14px"><button data-a="noc-save">저장</button>${has?`<button class="ghost" data-a="noc-clear"${m.del?' hidden':''}>비우기(삭제)</button>`:''}<button class="ghost" data-a="x">취소</button></div>
+    ${m.del?`<div class="sub" style="margin-top:8px;color:var(--warn);font-weight:700">공지를 비우면 참여자 화면에서 사라져요. 되돌릴 수 없어요.</div><div class="row" style="gap:6px;margin-top:6px"><button class="warn" data-a="noc-clear">정말 비울까요?</button><button class="ghost" data-a="noc-nodel">취소</button></div>`:''}`;
+  }
   else if(m.t==='rec')b=recSheet(s);
   else if(m.t==='recs')b=recsSheet(s,m);
   else if(m.t==='ph')b=phSheet(s);
@@ -751,6 +786,7 @@ function render(){
     <div class="card"><div class="row sp" style="gap:6px;align-items:flex-start;flex-wrap:nowrap"><h2 style="margin:0;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere">${esc(s.name)}${lead?` <span class="badge b-리더" style="white-space:nowrap;vertical-align:2px">${isPart?'리더':'관리 리더'}</span>`:''}</h2>${lead?`<button class="ghost btn-s" data-a="m-del" style="flex:0 0 auto">챌린지 삭제</button>`:''}</div>
     <div class="sub" style="margin-top:2px">📖 ${esc(s.book)}<br>🗓 <span class="date">${s.start_date} ~ ${s.end_date}</span> · 참여자 ${mem.length}명</div></div>`;
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
+    h+=noticeCard(s,lead);
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
     const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','챌린지 현황']]:[['plan','🗓','학습 계획'],['stat','👥','챌린지 현황']];
     h+=`<div class="tabs">${tabList.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
@@ -1173,6 +1209,35 @@ document.addEventListener('click',async e=>{
   if(a==='les'){state.modal={t:'les',n:+v};state.merr='';render();return}
 
   if(a==='fb-col'){localStorage.setItem(fbcKey(s),v==='1'?'1':'0');render();return}
+  if(a==='noc-col'){if(!s)return;localStorage.setItem(nocKey(s),v==='1'?'1':'0');render();return}
+  if(a==='noc-edit'){
+    if(!isL(s))return;
+    state.modal={t:'notice',draft:s.notice||''};state.merr='';render();return;
+  }
+  if(a==='noc-save'){
+    if(!isL(s))return;
+    const el=$('noc-txt');if(!el)return;
+    const raw=el.value||'';
+    if(raw.length>1000){state.merr='공지는 1000자까지 쓸 수 있어요.';render();return}
+    const val=raw.trim()?raw.trim():null;
+    const{data,error}=await sb.from('studies').update({notice:val}).eq('id',s.id).select().single();
+    if(error){state.merr='공지를 저장하지 못했어요: '+error.message;state.modal={t:'notice',draft:raw};render();return}
+    Object.assign(s,data);
+    state.modal=null;state.merr='';
+    if(val){localStorage.setItem(nocKey(s),'0');state.msg='📢 공지를 올렸어요. 참여자 화면 위에 바로 보여요.'}
+    else state.msg='📢 공지를 비웠어요.';
+    render();return;
+  }
+  if(a==='noc-clear'){
+    if(!isL(s))return;
+    const m=state.modal;if(!m||m.t!=='notice')return;
+    if(!m.del){state.modal={...m,del:true};render();return}
+    const{data,error}=await sb.from('studies').update({notice:null}).eq('id',s.id).select().single();
+    if(error){state.merr='공지를 비우지 못했어요: '+error.message;render();return}
+    Object.assign(s,data);
+    state.modal=null;state.merr='';state.msg='📢 공지를 비웠어요.';render();return;
+  }
+  if(a==='noc-nodel'){if(state.modal){const m={...state.modal};delete m.del;state.modal=m;render()}return}
   if(a==='inbox'){
     state.modal={t:'inbox'};render();
     const un=fbToMe(s).filter(f=>!f.is_read);if(!un.length)return;
@@ -1324,6 +1389,7 @@ document.addEventListener('click',async e=>{
     state.studies=state.studies.filter(x=>x.id!==s.id);
     delete state.members[s.id];delete state.done[s.id];delete state.feedbacks[s.id];delete state.recs[s.id];delete state.photos[s.id];
     try{localStorage.removeItem(fbcKey(s))}catch(e){}
+    try{localStorage.removeItem(nocKey(s))}catch(e){}
     const next=state.studies[0];
     state.sid=next?next.id:'';
     if(next)localStorage.setItem('hj_sid',next.id);else localStorage.removeItem('hj_sid');
@@ -1342,6 +1408,11 @@ document.addEventListener('click',async e=>{
     W.splice(+v,1);
     await saveMyPlan(s,W);render();return;
   }
+});
+
+/* 공지 입력칸의 글자 수를 다시 그리지 않고 바로 세어 준다(커서 위치가 튀지 않게). */
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.id==='noc-txt'){const c=document.getElementById('noc-count');if(c)c.textContent=e.target.value.length+'/1000'}
 });
 
 document.addEventListener('change',async e=>{
