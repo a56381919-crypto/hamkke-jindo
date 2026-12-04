@@ -163,7 +163,7 @@ function autoWeeks(st,en,tot){
 
 const cur=()=>state.studies.find(s=>s.id===state.sid)||state.studies[0];
 const isL=s=>s&&state.user&&s.leader_id===state.user.id;
-/* 진도(학습 계획) 변경 권한
+/* 진도(계획) 변경 권한
    - planOn(s): 리더가 '참여자 스스로 진도 변경 가능'을 켜 두었는지
    - mplanOf(s,uid): 그 참여자가 스스로 정한 주차 배열(없으면 null)
    - weeksOf(s,uid): 그 사람에게 실제로 적용되는 주차 배열(참여자 본인 것 우선, 아니면 리더 계획) */
@@ -411,7 +411,7 @@ function plan(s,lead){
     ?`리더만 바꿀 수 있어요. 바꾸면 바로 저장되고, 참여자의 완료 기록은 그대로 남아요.`+(planOn(s)?` 지금은 참여자도 자기 진도를 고칠 수 있게 열어 두었어요.`:'')
     :mine?`내 진도를 내가 고칠 수 있어요. 고친 진도는 내 화면에만 쓰이고, 리더와 다른 참여자의 계획은 그대로예요.`
     :`리더가 정한 계획이에요. (보기만 가능)`;
-  let h=`<div class="card"><h2>학습 계획</h2><div class="sub">${tip}</div>`;
+  let h=`<div class="card"><h2>계획</h2><div class="sub">${tip}</div>`;
   if(mine)h+=`<div class="row" style="margin-top:8px;gap:6px"><span class="badge ${over?'b-앞섬':'b-정상'}">${over?'내가 고친 진도':'리더 계획 그대로'}</span>${over?`<button class="ghost btn-s" data-a="mplan-reset">↩ 리더 계획으로 되돌리기</button>`:''}</div>`;
   h+=`</div>`;
   if(!lead&&!mine)return h+`<div class="card">`+W.map((w,i)=>`<div class="fi"><b>${i+1}주차</b> ${md(w.s)}~${md(w.e)} · <b>${w.a}~${uTxt(w.b,s)}</b></div>`).join('')+`</div>`;
@@ -708,7 +708,7 @@ function modal(s){
     <div style="margin-top:12px"><b style="font-size:14px">진도 운영 방식</b>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="0" checked style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>리더가 정한 진도로 진행<br><span class="sub">참여자는 진도를 바꿀 수 없어요</span></span></label>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="1" style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>참여자 스스로 진도 변경 가능<br><span class="sub">참여자가 고친 진도는 그 사람 화면에만 쓰여요</span></span></label></div>
-    <div class="sub" style="margin-top:8px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「학습 계획」에서 바꿀 수 있어요.</div>
+    <div class="sub" style="margin-top:8px">주차는 기간에 맞춰 자동으로 나뉘어요. 만든 뒤 「계획」에서 바꿀 수 있어요.</div>
     <div style="margin-top:10px"><b style="font-size:14px">쓰고 싶은 기능</b><div class="sub" style="margin-top:1px">나중에 「챌린지 현황 > ⚙️ 챌린지 기능 설정」에서 언제든 켜고 끌 수 있어요.</div>
     <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:8px 0 0"><input type="checkbox" id="n-rec" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>🎙️ 읽기 녹음 기능 사용</span></label>
     <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin:6px 0 0"><input type="checkbox" id="n-photo" style="width:22px;height:22px;flex:0 0 auto;padding:0"><span>📷 사진 인증 기능 사용</span></label></div>${err}<div class="row" style="margin-top:14px"><button data-a="create">만들기</button><button class="ghost" data-a="x">닫기</button></div>`;
@@ -788,7 +788,7 @@ function render(){
     if(state.msg){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
     h+=noticeCard(s,lead);
     if(state.tab==='home'&&isPart)h+=home(s);else if(state.tab==='plan')h+=plan(s,lead);else h+=status(s,lead);
-    const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','학습 계획'],['stat','👥','챌린지 현황']]:[['plan','🗓','학습 계획'],['stat','👥','챌린지 현황']];
+    const tabList=isPart?[['home','🏠',`내 진도${unread?`<span class="tdot">${unread}</span>`:''}`],['plan','🗓','계획'],['stat','👥','챌린지 현황']]:[['plan','🗓','계획'],['stat','👥','챌린지 현황']];
     h+=`<div class="tabs">${tabList.map(t=>`<button data-a="tab" data-v="${t[0]}" class="${state.tab===t[0]?'on':''}">${t[1]}<br>${t[2]}</button>`).join('')}</div>`;
   }
   if(state.msg&&!s){h+=`<div class="card" style="background:var(--gl)">${esc(state.msg)}</div>`;state.msg=''}
