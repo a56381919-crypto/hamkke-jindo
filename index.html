@@ -864,7 +864,7 @@ function sizeBanner(s,lead){
   if(!overRange(s))return'';
   const tot=numFmt(s.total_lessons);
   const bw=(s.weeks||[]).reduce((a,w)=>Math.max(a,+w.b||0),0);
-  return `<div class="card" style="background:var(--wl);border-color:var(--warn)"><div class="row sp" style="gap:6px;align-items:flex-start"><b style="flex:1 1 auto;min-width:0;word-break:keep-all">⚠️ 설정한 수량이 너무 커요</b>${lead?`<button class="btn-s" data-a="fix-go" style="flex:0 0 auto">계획에서 고치기</button>`:''}</div><div class="sub" style="margin-top:4px;color:var(--ink)">설정한 수량이 너무 커서 ${numFmt(MAX_N)}까지만 표시해요. 계획에서 수정하거나 챌린지를 정리해 주세요.</div><div class="sub" style="margin-top:4px">지금 저장된 값: 전체 <b>${tot}${un(s)}</b>${bw>MAX_N?` · 주차 끝 번호 ${numFmt(bw)}`:''} (1~${numFmt(MAX_N)}까지 가능)${lead?`<br>「계획」에서 전체 수를 ${numFmt(MAX_N)} 이하로 고치고 「주차 자동 나누기」를 누르면 깔끔해져요.`:''}</div></div>`;
+  return `<div class="card" style="background:var(--wl);border-color:var(--warn)"><div class="row sp" style="gap:6px;align-items:flex-start"><b style="flex:1 1 auto;min-width:0;word-break:keep-all">⚠️ 설정한 수량이 너무 커요</b>${lead?`<button class="btn-s" data-a="fix-go" style="flex:0 0 auto">계획에서 고치기</button>`:''}</div><div class="sub" style="margin-top:4px;color:var(--ink)">설정한 수량이 너무 커서 ${numFmt(MAX_N)}까지만 표시해요. 계획에서 수정하거나 챌린지를 정리해 주세요.</div><div class="sub" style="margin-top:4px">지금 저장된 값: 전체 <b>${tot}${un(s)}</b>${bw>MAX_N?` · 주차 끝 번호 ${numFmt(bw)}`:''} (1~${numFmt(MAX_N)}까지 가능)${lead?`<br>「계획」에서 전체 횟수를 ${numFmt(MAX_N)} 이하로 고치고 「주차 자동 나누기」를 누르면 깔끔해져요.`:''}</div></div>`;
 }
 
 /* ---------- 📦 지난 챌린지 목록 ----------
