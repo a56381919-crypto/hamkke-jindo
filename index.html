@@ -748,7 +748,7 @@ function phsSheet(s,m){
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 첫걸음"><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${T}</span><input id="n3" type="date" value="${T}" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${add(T,55)}</span><input id="n4" type="date" value="${add(T,55)}" aria-label="챌린지 종료일"></div></div></div><label>진행 단위</label><select id="n-unit">${UNITS.map(u=>`<option value="${u}">${u}</option>`).join('')}</select><label id="n5-label">전체 강의 수</label><input id="n5" type="number" value="40" min="1" max="${MAX_N}" inputmode="numeric"><div class="sub" style="margin-top:4px">1 ~ ${numFmt(MAX_N)}까지 넣을 수 있어요.</div><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 리더 (진도 체크 없이 관리만)</option></select>
+  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 첫걸음"><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${T}</span><input id="n3" type="date" value="${T}" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${add(T,55)}</span><input id="n4" type="date" value="${add(T,55)}" aria-label="챌린지 종료일"></div></div></div><label>진행 단위</label><select id="n-unit">${UNITS.map(u=>`<option value="${u}">${u}</option>`).join('')}</select><label id="n5-label">전체 강의 수</label><input id="n5" type="number" value="40" min="1" max="${MAX_N}" inputmode="numeric"><div class="sub" id="n5-hint" style="margin-top:4px">1 ~ ${numFmt(MAX_N)}까지 넣을 수 있어요.</div><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여 (나도 진도 체크)</option><option value="manager">🧑‍🏫 리더 (진도 체크 없이 관리만)</option></select>
     <div style="margin-top:12px"><b style="font-size:14px">진도 운영 방식</b>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="0" checked style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>리더가 정한 진도로 진행<br><span class="sub">참여자는 진도를 바꿀 수 없어요</span></span></label>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="1" style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>참여자 스스로 진도 변경 가능<br><span class="sub">참여자가 고친 진도는 그 사람 화면에만 쓰여요</span></span></label></div>
@@ -1489,6 +1489,17 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.type==='date')syncDateBox(t);
+  if(t.id==='n5'){
+    /* 한도를 넘는 수를 넣고 칸을 떠나면 그 자리에서 1,000으로 맞추고 알려 준다.
+       다시 그리지 않으므로 이미 적은 그룹 이름·교재는 그대로 남는다. */
+    const raw=Number(t.value);
+    if(!Number.isFinite(raw)||raw<1||raw>MAX_N||raw!==Math.round(raw)){
+      t.value=String(clampN(raw));
+      const hint=$('n5-hint');
+      if(hint)hint.textContent=`1 ~ ${numFmt(MAX_N)}까지만 넣을 수 있어요. ${numFmt(clampN(raw))}로 맞췄어요.`;
+    }
+    return;
+  }
   if(t.id==='rec-w'){if(state.rec)state.rec.week=t.value?+t.value:null;return}
   if(t.id==='rec-t'){if(state.rec)state.rec.title=t.value.trim();return}
   if(t.id==='rec-file'){
