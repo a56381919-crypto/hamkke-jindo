@@ -708,7 +708,8 @@ function status(s,lead){
       return;
     }
     const ns=g.items.map(x=>+x.n).sort((a,b)=>a-b),cont=ns.every((n,k)=>k===0||n===ns[k-1]+1);
-    const lbl=cont?`${uTxt(ns[0],s)}~${uTxt(ns[ns.length-1],s)}`:`${uTxt(ns[0],s)} 외 ${ns.length-1}쪽`;
+    /* 이어진 범위면 '13쪽~20쪽', 중간이 빈 묶음이면 '12쪽'처럼 개수로만 적는다(거짓 범위를 쓰지 않게). */
+    const lbl=cont?`${uTxt(ns[0],s)}~${uTxt(ns[ns.length-1],s)}`:`${numFmt(ns.length)}${un(s)}`;
     const nt=g.items.map(x=>x.note).find(x=>x&&x.trim());
     h+=`<div class="fi"><b>${esc(nameOf(g.uid))}</b> · ${lbl} 한 번에 완료 <span class="sub">${md(f.done_date)} · ${ns.length}${un(s)}</span>${nt?`<div class="sub">💬 ${esc(nt)}</div>`:''}</div>`;
   });
