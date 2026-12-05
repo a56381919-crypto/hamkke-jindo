@@ -491,6 +491,10 @@ const wOpen=(s,i,def)=>(state.wOpen[wKey(s,i)]===undefined?def:state.wOpen[wKey(
    DB 는 예전 그대로 completions 의 쪽별 행을 쓴다(현황표·최근 인증·진행률 계산이 그대로 맞는다).
    수백 쪽을 한 번에 넣을 때를 위해 insert/delete 는 잘게 나눠 보낸다(PG_CHUNK·PG_DEL_CHUNK). */
 const PG_CHUNK=400,PG_DEL_CHUNK=200;
+/* 입력할 수 있는 마지막 쪽은 그 주차 끝이 아니라 챌린지 전체 쪽 수다.
+   한 주에 다 읽고 다음 주로 넘어가 이어 읽은 쪽(예: 1주차 1~5쪽 뒤 6~9쪽)을
+   같은 카드에서 한 번에 기록할 수 있게 한다. */
+const pgTop=s=>Math.max(1,Math.min(maxOf(s),Math.round(+s.total_lessons)||maxOf(s)));
 function pgInfo(d,from,last){
   let n=0,runEnd=from-1,miss=0;
   for(let k=from;k<=last;k++)if(d[k])n++;
@@ -502,13 +506,17 @@ function pgInfo(d,from,last){
 function pgCard(s,i,w,st,d,head,from,last,tot){
   const key=wKey(s,i),P=pgInfo(d,from,last),busy=state.pgBusy===key;
   const err=state.pgerr[key]||'',msg=state.pgm[key]||'',undo=state.pgUndo[key];
-  const chipsOn=!!state.pgOpen[key],startAt=P.miss||last;
+  const chipsOn=!!state.pgOpen[key],top=pgTop(s);
+  /* 이 주차를 다 읽었으면 시작 쪽을 다음 쪽(이 주차 끝+1)으로 잡아 이어 읽은 쪽을 바로 적게 한다. */
+  const startAt=P.miss||(last<top?last+1:last);
+  const ph=P.all?(last<top?Math.min(top,last+1):last):last;
   let h=`<div class="card">${head}<div class="sub" style="margin-top:4px">${numFmt(from)}~${uTxt(last,s)} 중 <b>${numFmt(P.n)}쪽 읽음</b>${P.runEnd>=from?` · ${numFmt(from)}~${uTxt(P.runEnd,s)} 완료`:''}</div>${bar(tot?Math.round(P.n/tot*100):0)}`;
   if(msg)h+=`<div class="pgmsg">${esc(msg)}${undo?`<button class="ghost btn-s" data-a="pg-undo" data-v="${i}"${busy?' disabled':''}>↩ 되돌리기</button>`:''}</div>`;
   if(err)h+=`<div class="err">${esc(err)}</div>`;
-  /* 방금 기록한 묶음의 🎉 안내가 바로 위에 있으면 '다 읽었어요' 줄은 겹치므로 생략한다. */
+  /* 방금 기록한 묶음의 🎉 안내가 바로 위에 있으면 '다 읽었어요' 줄은 겹치므로 생략한다.
+     다 읽은 주차라도 입력칸은 늘 그대로 둔다(다음 주차로 이어 읽은 쪽을 여기서 적을 수 있게). */
   if(P.all&&!msg)h+=`<div class="sub" style="margin-top:8px;font-weight:700">🎉 이 주차는 다 읽었어요.${chipsOn?'':' 틀린 쪽은 「쪽별로 보기 · 취소」에서 고칠 수 있어요.'}</div>`;
-  else h+=`<div class="pgf"><div><label for="pg-a-${i}">시작 쪽</label><input id="pg-a-${i}" type="number" inputmode="numeric" min="1" max="${last}" value="${startAt}" aria-label="${i+1}주차 시작 쪽"></div><div><label for="pg-b-${i}">끝 쪽</label><input id="pg-b-${i}" type="number" inputmode="numeric" min="1" max="${last}" placeholder="${last}" aria-label="${i+1}주차 끝 쪽"></div></div><button class="pgbtn" data-a="pg-go" data-v="${i}"${busy?' disabled':''}>${busy?'기록하는 중...':'✓ 읽음 기록하기'}</button><div class="sub" style="margin-top:4px">끝 쪽만 적고 눌러도 돼요. (이 주차 ${numFmt(from)}~${numFmt(last)}쪽)</div>`;
+  h+=`<div class="pgf"><div><label for="pg-a-${i}">시작 쪽</label><input id="pg-a-${i}" type="number" inputmode="numeric" min="1" max="${top}" value="${startAt}" aria-label="${i+1}주차 시작 쪽"></div><div><label for="pg-b-${i}">끝 쪽</label><input id="pg-b-${i}" type="number" inputmode="numeric" min="1" max="${top}" placeholder="${ph}" aria-label="${i+1}주차 끝 쪽"></div></div><button class="pgbtn" data-a="pg-go" data-v="${i}"${busy?' disabled':''}>${busy?'기록하는 중...':'✓ 읽음 기록하기'}</button><div class="sub" style="margin-top:4px">끝 쪽만 적고 눌러도 돼요. (이 주차 ${numFmt(from)}~${numFmt(last)}쪽)${last<top?' · 넘어가면 다음 주차까지 이어서 기록해요':''}</div>`;
   h+=`<div class="row" style="margin-top:10px"><button class="ghost btn-s" data-a="pgchips" data-v="${i}" aria-expanded="${chipsOn?'true':'false'}">${chipsOn?'쪽별 칸 접기':'쪽별로 보기 · 취소'}</button></div>`;
   if(chipsOn){
     const to=Math.min(last,from+CHIP_STEP+(state.wMore[wKey(s,i)]||0)-1);
@@ -520,7 +528,21 @@ function pgCard(s,i,w,st,d,head,from,last,tot){
   }
   return h+'</div>';
 }
+/* 이 주차 뒤로 넘어간 쪽이 있으면 그 쪽이 들어가는 주차를 '2주차 6~9쪽'처럼 돌려준다.
+   1주차 카드에서 1~9쪽을 적었을 때 안내에 이어서 기록한 주차를 보여 주려는 것. */
+function pgSpan(s,i,ca,cb,last,top){
+  if(cb<=last)return'';
+  const W=myWeeks(s),out=[];
+  for(let j=i+1;j<W.length;j++){
+    const wf=Math.max(1,Math.round(+W[j].a||1)),wl=Math.min(top,Math.round(+W[j].b||0));
+    if(wl<wf)continue;
+    const s0=Math.max(ca,wf),s1=Math.min(cb,wl);
+    if(s1>=s0)out.push(`${j+1}주차 ${s0===s1?numFmt(s0):numFmt(s0)+'~'+numFmt(s1)}쪽`);
+  }
+  return out.join(' · ');
+}
 /* 시작~끝 쪽을 한 번에 완료 처리한다.
+   · 끝 쪽은 이 주차 끝이 아니라 챌린지 전체 쪽 수까지 넣을 수 있다(다음 주차로 이어 읽은 쪽).
    · 이미 완료된 쪽은 건드리지 않고 빠진 쪽만 넣는다(기존 소감·완료일이 지워지지 않게).
    · 수백 쪽을 넣을 때를 위해 PG_CHUNK 씩 나눠 보내고, 한 덩이씩 성공할 때마다 화면 상태에도 반영한다.
      중간에 실패하면 이미 들어간 쪽은 남고, 다시 누르면 남은 쪽만 이어서 넣는다. */
@@ -528,16 +550,20 @@ async function pgMark(s,i){
   if(!s||un(s)!=='쪽'||state.pgBusy)return;
   const W=myWeeks(s),w=W[i];if(!w)return;
   const lim=maxOf(s),from=Math.max(1,Math.round(+w.a||1)),last=Math.min(lim,Math.round(+w.b||0));
+  const top=pgTop(s);
   const key=wKey(s,i),ai=$('pg-a-'+i),bi=$('pg-b-'+i);
   if(!(last>=from)){return}
   const rawA=ai?Number(ai.value):NaN,rawB=bi&&String(bi.value).trim()!==''?Number(bi.value):NaN;
-  let a=Number.isFinite(rawA)?Math.round(rawA):from;
+  const d=(state.done[s.id]&&state.done[s.id][state.user.id])||{};
+  /* 시작 쪽을 비웠으면 그 주차의 첫 미완료 쪽, 다 읽은 주차면 다음 쪽에서 시작한다. */
+  const defA=pgInfo(d,from,last).miss||(last<top?last+1:last);
+  let a=Number.isFinite(rawA)?Math.round(rawA):defA;
   let b=Number.isFinite(rawB)?Math.round(rawB):a;
   state.pgerr[key]='';state.pgm[key]='';
   if(b<a){state.pgerr[key]='끝 쪽이 시작 쪽보다 작아요. 시작·끝을 다시 확인해 주세요.';render();return}
-  const ca=Math.min(last,Math.max(from,a)),cb=Math.min(last,Math.max(from,b));
-  const fit=(ca!==a||cb!==b)?` (이 주차는 ${numFmt(from)}~${numFmt(last)}쪽이라 그 안에서 맞췄어요)`:'';
-  const d=(state.done[s.id]&&state.done[s.id][state.user.id])||{};
+  if(a<1||a>top){state.pgerr[key]=`시작 쪽을 1~${numFmt(top)}쪽 안에서 적어 주세요. (이 챌린지 전체 ${numFmt(top)}쪽)`;render();return}
+  const ca=a,cb=Math.min(top,b);
+  const fit=b>top?`전체 ${numFmt(top)}쪽까지라 끝 쪽을 ${numFmt(top)}쪽으로 맞췄어요`:'';
   const nums=[];for(let n=ca;n<=cb;n++)if(!d[n])nums.push(n);
   if(!nums.length){state.pgm[key]=`${numFmt(ca)}~${numFmt(cb)}쪽은 이미 다 완료되어 있어요.`;render();return}
   state.pgBusy=key;state.pgUndo[key]=null;render();
@@ -554,7 +580,13 @@ async function pgMark(s,i){
       (data||[]).forEach(r=>{state.done[s.id][state.user.id][r.lesson_num]=r});
     }
     state.pgUndo[key]={nums};
-    state.pgm[key]=`🎉 ${ca===cb?`${numFmt(ca)}쪽`:`${numFmt(ca)}~${numFmt(cb)}쪽`} 완료!${fit}`;
+    /* 이 주차를 넘어 다음 주차까지 기록했으면 그 쪽 범위를 안내에 같이 보여 준다. */
+    const span=pgSpan(s,i,ca,cb,last,top),range=`${ca===cb?`${numFmt(ca)}쪽`:`${numFmt(ca)}~${numFmt(cb)}쪽`}`;
+    /* 입력한 범위가 통째로 다음 주차부터면 안내를 한 번만 쓴다. */
+    const cross=!!span&&ca>last;
+    const notes=[span&&!cross?`${span}까지 이어서 기록했어요`:'',fit].filter(Boolean);
+    const tail=notes.length?` (${notes.join(' · ')})`:'';
+    state.pgm[key]=`🎉 ${cross?span+'까지 이어서 기록했어요.':range+' 완료!'}${tail}`;
     state.pgerr[key]='';
   }catch(e){
     state.pgerr[key]='저장하지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
