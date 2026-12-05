@@ -491,7 +491,7 @@ function home(s){
     const to=big?Math.min(last,from+CHIP_STEP+(state.wMore[wKey(s,i)]||0)-1):Math.min(lim,last,from+budget-1);
     let c='';
     for(let n=from;n<=to;n++){if(!big)budget--;c+=`<button class="chip ${d[n]?'d':''} ${i===st.w?'t':''}" data-a="les" data-v="${n}" aria-label="${uTxt(n,s)}${d[n]?' 완료':''}">${d[n]?`<span class="ck">${ck()}</span>`:''}<b>${n}</b><span class="un">${un(s)}</span></button>`}
-    const note=to>=last?'':(from>lim?`이 주차는 ${numFmt(lim)}번 이후 칸이라 그리지 않았어요.`:`칸을 다 그리지 않았어요(화면에는 모두 ${numFmt(lim)}칸까지 보여요).`);
+    const note=to>=last||big?'':(from>lim?`이 주차는 ${numFmt(lim)}번 이후 칸이라 그리지 않았어요.`:`칸을 다 그리지 않았어요(화면에는 모두 ${numFmt(lim)}칸까지 보여요).`);
     const more=big&&to<last?`<button class="ghost btn-s" data-a="wmore" data-v="${i}" style="margin-top:8px">${numFmt(Math.min(last,to+CHIP_STEP)-to)}${un(s)} 더 보기</button>`:'';
     h+=`<div class="card">${head(w,i,true)}${c?`<div class="grid" style="margin-top:8px">${c}</div>`:''}${more}${note?`<div class="sub" style="margin-top:8px">${note}</div>`:''}</div>`;
   });
