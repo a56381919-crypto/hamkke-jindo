@@ -1720,7 +1720,7 @@ document.addEventListener('change',async e=>{
     return;
   }
   if(t.id==='n5'){
-    /* 한도를 넘는 수를 넣고 칸을 떠나면 그 자리에서 500으로 맞추고 알려 준다.
+    /* 단위의 상한(쪽이면 2,000)을 넘는 수를 넣고 칸을 떠나면 그 자리에서 맞추고 알려 준다.
        다시 그리지 않으므로 이미 적은 그룹 이름·교재는 그대로 남는다. */
     const unit=$('n-unit')?$('n-unit').value:UNITS[0],lim=limitOfU(unit),raw=Number(t.value);
     if(!Number.isFinite(raw)||raw<1||raw>lim||raw!==Math.round(raw)){
