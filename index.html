@@ -117,6 +117,15 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 @keyframes rp{0%,100%{opacity:1}50%{opacity:.2}}
 .timer{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:0}
 .rtip{background:var(--gl);border-radius:10px;padding:8px 10px;margin-top:12px}
+/* 📖 쪽 단위 주차 카드의 '한 번에 읽음 기록' 칸.
+   375px 화면에서도 시작·끝 두 칸이 한 줄에 나란히 서고, 버튼은 그 아래 한 줄을 다 쓴다.
+   (칸마다 min-width:0 을 두어야 숫자를 넣어도 칸이 밀려나지 않는다.) */
+.pgf{display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-end;margin-top:10px}
+.pgf>div{flex:1 1 0;min-width:0}
+.pgf label{margin:0 0 3px;font-size:13px}
+.pgf input{padding:9px 8px;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
+.pgbtn{width:100%;margin-top:8px}
+.pgmsg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;background:var(--gl);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700;word-break:keep-all}
 audio{max-width:100%;min-width:0}
 </style>
 </head>
@@ -146,6 +155,11 @@ let state={
   mplan:{},
   wOpen:{},
   wMore:{},
+  pgOpen:{},
+  pgerr:{},
+  pgm:{},
+  pgUndo:{},
+  pgBusy:'',
   done:{},
   feedbacks:{},
   recs:{},
@@ -466,11 +480,116 @@ function recCard(s){
      펼친 주차도 250칸씩 끊어 그리고 「250쪽 더 보기」로 이어 본다. */
 const wKey=(s,i)=>s.id+':w'+i;
 const wOpen=(s,i,def)=>(state.wOpen[wKey(s,i)]===undefined?def:state.wOpen[wKey(s,i)]);
+
+/* ---------- 📖 쪽 단위: 한 번에 읽음 기록 ----------
+   쪽 챌린지는 한 주에 20~250쪽씩 읽어서, 1쪽·2쪽… 칸을 다 늘어놓으면 찾기도 누르기도 힘들다.
+   그래서 쪽일 때만 주차 카드를 이렇게 바꾼다.
+     · 지금 어디까지 읽었는지 요약(1~20쪽 중 12쪽 읽음 · 1~12쪽 완료)과 진행률 바
+     · 「시작 쪽 ~ 끝 쪽」을 한 번 적고 [읽음 기록하기] → 그 범위가 모두 완료
+     · 방금 기록한 범위는 [↩ 되돌리기]로 한 번에 취소
+     · [쪽별로 보기 · 취소]를 눌렀을 때만 기존 쪽 칸을 펼쳐 개별 취소
+   DB 는 예전 그대로 completions 의 쪽별 행을 쓴다(현황표·최근 인증·진행률 계산이 그대로 맞는다).
+   수백 쪽을 한 번에 넣을 때를 위해 insert/delete 는 잘게 나눠 보낸다(PG_CHUNK·PG_DEL_CHUNK). */
+const PG_CHUNK=400,PG_DEL_CHUNK=200;
+function pgInfo(d,from,last){
+  let n=0,runEnd=from-1,miss=0;
+  for(let k=from;k<=last;k++)if(d[k])n++;
+  for(let k=from;k<=last;k++){if(!d[k]){miss=k;break}runEnd=k}
+  const tot=Math.max(0,last-from+1);
+  return{n,tot,miss,runEnd,all:tot>0&&n>=tot};
+}
+/* 주차 카드 하나(쪽일 때). 진행 요약 → 한 번에 기록 칸 → (접힌) 쪽별 칸 순서. */
+function pgCard(s,i,w,st,d,head,from,last,tot){
+  const key=wKey(s,i),P=pgInfo(d,from,last),busy=state.pgBusy===key;
+  const err=state.pgerr[key]||'',msg=state.pgm[key]||'',undo=state.pgUndo[key];
+  const chipsOn=!!state.pgOpen[key],startAt=P.miss||last;
+  let h=`<div class="card">${head}<div class="sub" style="margin-top:4px">${numFmt(from)}~${uTxt(last,s)} 중 <b>${numFmt(P.n)}쪽 읽음</b>${P.runEnd>=from?` · ${numFmt(from)}~${uTxt(P.runEnd,s)} 완료`:''}</div>${bar(tot?Math.round(P.n/tot*100):0)}`;
+  if(msg)h+=`<div class="pgmsg">${esc(msg)}${undo?`<button class="ghost btn-s" data-a="pg-undo" data-v="${i}"${busy?' disabled':''}>↩ 되돌리기</button>`:''}</div>`;
+  if(err)h+=`<div class="err">${esc(err)}</div>`;
+  if(P.all)h+=`<div class="sub" style="margin-top:8px;font-weight:700">🎉 이 주차는 다 읽었어요.${chipsOn?'':' 틀린 쪽은 「쪽별로 보기 · 취소」에서 고칠 수 있어요.'}</div>`;
+  else h+=`<div class="pgf"><div><label for="pg-a-${i}">시작 쪽</label><input id="pg-a-${i}" type="number" inputmode="numeric" min="1" max="${last}" value="${startAt}" aria-label="${i+1}주차 시작 쪽"></div><div><label for="pg-b-${i}">끝 쪽</label><input id="pg-b-${i}" type="number" inputmode="numeric" min="1" max="${last}" placeholder="${last}" aria-label="${i+1}주차 끝 쪽"></div></div><button class="pgbtn" data-a="pg-go" data-v="${i}"${busy?' disabled':''}>${busy?'기록하는 중...':'✓ 읽음 기록하기'}</button><div class="sub" style="margin-top:4px">끝 쪽만 적고 눌러도 돼요. (이 주차 ${numFmt(from)}~${numFmt(last)}쪽)</div>`;
+  h+=`<div class="row" style="margin-top:10px"><button class="ghost btn-s" data-a="pgchips" data-v="${i}" aria-expanded="${chipsOn?'true':'false'}">${chipsOn?'쪽별 칸 접기':'쪽별로 보기 · 취소'}</button></div>`;
+  if(chipsOn){
+    const to=Math.min(last,from+CHIP_STEP+(state.wMore[wKey(s,i)]||0)-1);
+    let c='';
+    for(let n=from;n<=to;n++)c+=`<button class="chip ${d[n]?'d':''} ${i===st.w?'t':''}" data-a="les" data-v="${n}" aria-label="${uTxt(n,s)}${d[n]?' 완료':''}">${d[n]?`<span class="ck">${ck()}</span>`:''}<b>${n}</b><span class="un">${un(s)}</span></button>`;
+    h+=`<div class="grid" style="margin-top:8px">${c}</div>`;
+    if(to<last)h+=`<button class="ghost btn-s" data-a="wmore" data-v="${i}" style="margin-top:8px">${numFmt(Math.min(last,to+CHIP_STEP)-to)}쪽 더 보기</button>`;
+    h+=`<div class="sub" style="margin-top:6px">읽은 쪽을 누르면 그 쪽만 취소할 수 있어요.</div>`;
+  }
+  return h+'</div>';
+}
+/* 시작~끝 쪽을 한 번에 완료 처리한다.
+   · 이미 완료된 쪽은 건드리지 않고 빠진 쪽만 넣는다(기존 소감·완료일이 지워지지 않게).
+   · 수백 쪽을 넣을 때를 위해 PG_CHUNK 씩 나눠 보내고, 한 덩이씩 성공할 때마다 화면 상태에도 반영한다.
+     중간에 실패하면 이미 들어간 쪽은 남고, 다시 누르면 남은 쪽만 이어서 넣는다. */
+async function pgMark(s,i){
+  if(!s||un(s)!=='쪽'||state.pgBusy)return;
+  const W=myWeeks(s),w=W[i];if(!w)return;
+  const lim=maxOf(s),from=Math.max(1,Math.round(+w.a||1)),last=Math.min(lim,Math.round(+w.b||0));
+  const key=wKey(s,i),ai=$('pg-a-'+i),bi=$('pg-b-'+i);
+  if(!(last>=from)){return}
+  const rawA=ai?Number(ai.value):NaN,rawB=bi&&String(bi.value).trim()!==''?Number(bi.value):NaN;
+  let a=Number.isFinite(rawA)?Math.round(rawA):from;
+  let b=Number.isFinite(rawB)?Math.round(rawB):a;
+  state.pgerr[key]='';state.pgm[key]='';
+  if(b<a){state.pgerr[key]='끝 쪽이 시작 쪽보다 작아요. 시작·끝을 다시 확인해 주세요.';render();return}
+  const ca=Math.min(last,Math.max(from,a)),cb=Math.min(last,Math.max(from,b));
+  const fit=(ca!==a||cb!==b)?` (이 주차는 ${numFmt(from)}~${numFmt(last)}쪽이라 그 안에서 맞췄어요)`:'';
+  const d=(state.done[s.id]&&state.done[s.id][state.user.id])||{};
+  const nums=[];for(let n=ca;n<=cb;n++)if(!d[n])nums.push(n);
+  if(!nums.length){state.pgm[key]=`${numFmt(ca)}~${numFmt(cb)}쪽은 이미 다 완료되어 있어요.`;render();return}
+  state.pgBusy=key;state.pgUndo[key]=null;render();
+  try{
+    /* 한 번에 넣는 쪽은 created_at 을 같은 값으로 맞춰 둔다. 최근 인증에서 이 묶음이 한 줄로 보인다. */
+    const stamp=new Date().toISOString();
+    const rows=nums.map(n=>({study_id:s.id,user_id:state.user.id,lesson_num:n,done_date:T,note:'',created_at:stamp}));
+    if(!state.done[s.id])state.done[s.id]={};
+    if(!state.done[s.id][state.user.id])state.done[s.id][state.user.id]={};
+    for(let k=0;k<rows.length;k+=PG_CHUNK){
+      const chunk=rows.slice(k,k+PG_CHUNK);
+      const{data,error}=await sb.from('completions').insert(chunk).select('study_id,user_id,lesson_num,done_date,note,created_at');
+      if(error)throw error;
+      (data||[]).forEach(r=>{state.done[s.id][state.user.id][r.lesson_num]=r});
+    }
+    state.pgUndo[key]={nums};
+    state.pgm[key]=`🎉 ${ca===cb?`${numFmt(ca)}쪽`:`${numFmt(ca)}~${numFmt(cb)}쪽`} 완료!${fit}`;
+    state.pgerr[key]='';
+  }catch(e){
+    state.pgerr[key]='저장하지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
+    state.pgUndo[key]=null;
+  }finally{
+    state.pgBusy='';render();
+  }
+}
+/* 방금 한 번에 기록한 쪽들만 되돌린다(그 전에 따로 완료해 둔 쪽은 건드리지 않는다). */
+async function pgUndo(s,i){
+  if(!s||state.pgBusy)return;
+  const key=wKey(s,i),U=state.pgUndo[key];
+  if(!U||!U.nums||!U.nums.length)return;
+  state.pgBusy=key;state.pgerr[key]='';render();
+  try{
+    for(let k=0;k<U.nums.length;k+=PG_DEL_CHUNK){
+      const chunk=U.nums.slice(k,k+PG_DEL_CHUNK);
+      const{error}=await sb.from('completions').delete().eq('study_id',s.id).eq('user_id',state.user.id).in('lesson_num',chunk);
+      if(error)throw error;
+      chunk.forEach(n=>{if(state.done[s.id]&&state.done[s.id][state.user.id])delete state.done[s.id][state.user.id][n]});
+    }
+    const ns=U.nums,a=Math.min(...ns),b=Math.max(...ns);
+    state.pgUndo[key]=null;
+    state.pgm[key]=`${a===b?`${numFmt(a)}쪽`:`${numFmt(a)}~${numFmt(b)}쪽`} 기록을 되돌렸어요.`;
+  }catch(e){
+    state.pgerr[key]='되돌리지 못했어요: '+((e&&e.message)||'네트워크를 확인해 주세요.');
+    await loadAll();
+  }finally{
+    state.pgBusy='';render();
+  }
+}
 function home(s){
   const uid=state.user.id,st=stat(s,uid),W=weeksOf(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
-  const lim=maxOf(s),big=+s.total_lessons>MAX_N;
+  const lim=maxOf(s),big=+s.total_lessons>MAX_N,isPg=un(s)==='쪽';
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
-  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}${big?' · 주차는 눌러서 접었다 펼 수 있어요':''}</div></div>
+  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}${isPg?' · 주차 카드에서 끝 쪽만 적으면 한 번에 기록돼요':(big?' · 주차는 눌러서 접었다 펼 수 있어요':'')}</div></div>
   ${recOn(s)?recCard(s):''}
   ${phOn(s)?photoCard(s):''}
   <div class="cols">`;
@@ -479,15 +598,18 @@ function home(s){
   const head=(w,i,open)=>big?`<div class="row sp" style="gap:6px"><b style="flex:1 1 auto;min-width:0">${i===st.w?'이번 주 · ':''}${i+1}주차</b><button class="ghost btn-s" data-a="wopen" data-v="${i}" aria-expanded="${open?'true':'false'}" style="flex:0 0 auto">${open?'접기':'펼치기'}</button></div><div class="sub" style="margin-top:2px">${wsub(w)}</div>`:`<b>${i+1}주차</b> <span class="sub">${wsub(w)}</span>`;
   const doneIn=(from,last)=>{let n=0;for(const k in d){const q=+k;if(q>=from&&q<=last)n++}return n};
   const idxs=W.slice(0,MAX_WEEKS).map((_,i)=>i);
-  if(big&&st.w>=0&&idxs[st.w]!==undefined){idxs.splice(st.w,1);idxs.unshift(st.w)}
+  /* 이번 주 카드를 맨 위로: 큰 쪽 챌린지에서만 접었다 펴므로 그때는 늘, 쪽은 칸을 접어 두므로 늘 올린다. */
+  if((big||isPg)&&st.w>=0&&idxs[st.w]!==undefined){idxs.splice(st.w,1);idxs.unshift(st.w)}
   let budget=MAX_N;
   idxs.forEach(i=>{
     const w=W[i];if(!w)return;
     const from=Math.max(1,Math.round(+w.a||1)),last=Math.min(lim,Math.round(+w.b||0)),tot=Math.max(0,last-from+1);
     if(big&&!wOpen(s,i,i===st.w)){
-      h+=`<div class="card">${head(w,i,false)}<div class="sub" style="margin-top:2px">${numFmt(doneIn(from,last))}/${numFmt(tot)} 완료</div></div>`;
+      h+=`<div class="card">${head(w,i,false)}<div class="sub" style="margin-top:2px">${isPg?`${numFmt(doneIn(from,last))}/${numFmt(tot)}쪽 완료 · 눌러서 적기`:`${numFmt(doneIn(from,last))}/${numFmt(tot)} 완료`}</div></div>`;
       return;
     }
+    /* 쪽일 때는 칸 대신 진행 요약 + 「시작~끝 한 번에 기록」 카드를 그린다. */
+    if(isPg){h+=pgCard(s,i,w,st,d,head(w,i,true),from,last,tot);return}
     const to=big?Math.min(last,from+CHIP_STEP+(state.wMore[wKey(s,i)]||0)-1):Math.min(lim,last,from+budget-1);
     let c='';
     for(let n=from;n<=to;n++){if(!big)budget--;c+=`<button class="chip ${d[n]?'d':''} ${i===st.w?'t':''}" data-a="les" data-v="${n}" aria-label="${uTxt(n,s)}${d[n]?' 완료':''}">${d[n]?`<span class="ck">${ck()}</span>`:''}<b>${n}</b><span class="un">${un(s)}</span></button>`}
@@ -569,8 +691,26 @@ function status(s,lead){
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
   mem.forEach(uid=>Object.entries((state.done[s.id]&&state.done[s.id][uid])||{}).forEach(([n,x])=>feed.push({uid,n,...x})));
-  feed.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,10).forEach(f=>{
-    h+=`<div class="fi"><b>${esc(nameOf(f.uid))}</b> · ${uTxt(f.n,s)} 완료 <span class="sub">${md(f.done_date)}</span><div class="sub">💬 ${esc(f.note||'(소감 없음)')}</div></div>`;
+  feed.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  /* 한 번에 기록한 묶음(같은 사람·같은 created_at)은 한 줄로 접는다.
+     쪽 챌린지에서 20쪽을 한 번에 넣으면 최근 인증 10줄이 모조리 채워지는 것을 막는다.
+     따로따로 넣은 예전 기록은 created_at 이 달라서 그대로 한 줄씩 보인다. */
+  const groups=[];
+  feed.forEach(f=>{
+    const g=groups[groups.length-1];
+    if(g&&f.created_at&&g.created_at===f.created_at&&g.uid===f.uid)g.items.push(f);
+    else groups.push({uid:f.uid,created_at:f.created_at,items:[f]});
+  });
+  groups.slice(0,10).forEach(g=>{
+    const f=g.items[0];
+    if(g.items.length===1){
+      h+=`<div class="fi"><b>${esc(nameOf(f.uid))}</b> · ${uTxt(f.n,s)} 완료 <span class="sub">${md(f.done_date)}</span><div class="sub">💬 ${esc(f.note||'(소감 없음)')}</div></div>`;
+      return;
+    }
+    const ns=g.items.map(x=>+x.n).sort((a,b)=>a-b),cont=ns.every((n,k)=>k===0||n===ns[k-1]+1);
+    const lbl=cont?`${uTxt(ns[0],s)}~${uTxt(ns[ns.length-1],s)}`:`${uTxt(ns[0],s)} 외 ${ns.length-1}쪽`;
+    const nt=g.items.map(x=>x.note).find(x=>x&&x.trim());
+    h+=`<div class="fi"><b>${esc(nameOf(g.uid))}</b> · ${lbl} 한 번에 완료 <span class="sub">${md(f.done_date)} · ${ns.length}${un(s)}</span>${nt?`<div class="sub">💬 ${esc(nt)}</div>`:''}</div>`;
   });
   return h+(feed.length?'':'<div class="sub">아직 인증이 없어요.</div>')+'</div></div>';
 }
@@ -1150,6 +1290,12 @@ function goHome(){
 
 /* 로고처럼 role="button" 을 준 이미지는 키보드 Enter·Space 로도 눌리게 한다(실제 <button> 은 기본 동작이 있어 제외). */
 document.addEventListener('keydown',e=>{
+  /* 쪽 기록 칸에서는 Enter 로 바로 기록한다(컴퓨터에서 숫자 넣고 Enter 치는 흐름). */
+  if(e.key==='Enter'&&e.target&&/^pg-[ab]-\d+$/.test(e.target.id||'')){
+    const i=e.target.id.split('-').pop(),b=document.querySelector(`[data-a="pg-go"][data-v="${i}"]`);
+    if(b){e.preventDefault();b.click()}
+    return;
+  }
   if(e.key!=='Enter'&&e.key!==' '&&e.key!=='Spacebar')return;
   const el=e.target&&e.target.closest?e.target.closest('[data-a][role="button"]'):null;
   if(!el)return;
@@ -1400,6 +1546,13 @@ document.addEventListener('click',async e=>{
     const i=+v;if(!s)return;const k=wKey(s,i);
     state.wMore[k]=(state.wMore[k]||0)+CHIP_STEP;render();return;
   }
+  /* 쪽 단위: 쪽별 칸 접기·펼치기, 「시작~끝 한 번에 기록」, 방금 기록 되돌리기 */
+  if(a==='pgchips'){
+    const i=+v;if(!s)return;const k=wKey(s,i);
+    state.pgOpen[k]=!state.pgOpen[k];render();return;
+  }
+  if(a==='pg-go'){if(!s)return;await pgMark(s,+v);return}
+  if(a==='pg-undo'){if(!s)return;await pgUndo(s,+v);return}
 
   /* ---------- 📦 지난 챌린지 ---------- */
   if(a==='past-open'){
