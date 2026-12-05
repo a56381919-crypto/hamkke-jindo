@@ -506,7 +506,8 @@ function pgCard(s,i,w,st,d,head,from,last,tot){
   let h=`<div class="card">${head}<div class="sub" style="margin-top:4px">${numFmt(from)}~${uTxt(last,s)} 중 <b>${numFmt(P.n)}쪽 읽음</b>${P.runEnd>=from?` · ${numFmt(from)}~${uTxt(P.runEnd,s)} 완료`:''}</div>${bar(tot?Math.round(P.n/tot*100):0)}`;
   if(msg)h+=`<div class="pgmsg">${esc(msg)}${undo?`<button class="ghost btn-s" data-a="pg-undo" data-v="${i}"${busy?' disabled':''}>↩ 되돌리기</button>`:''}</div>`;
   if(err)h+=`<div class="err">${esc(err)}</div>`;
-  if(P.all)h+=`<div class="sub" style="margin-top:8px;font-weight:700">🎉 이 주차는 다 읽었어요.${chipsOn?'':' 틀린 쪽은 「쪽별로 보기 · 취소」에서 고칠 수 있어요.'}</div>`;
+  /* 방금 기록한 묶음의 🎉 안내가 바로 위에 있으면 '다 읽었어요' 줄은 겹치므로 생략한다. */
+  if(P.all&&!msg)h+=`<div class="sub" style="margin-top:8px;font-weight:700">🎉 이 주차는 다 읽었어요.${chipsOn?'':' 틀린 쪽은 「쪽별로 보기 · 취소」에서 고칠 수 있어요.'}</div>`;
   else h+=`<div class="pgf"><div><label for="pg-a-${i}">시작 쪽</label><input id="pg-a-${i}" type="number" inputmode="numeric" min="1" max="${last}" value="${startAt}" aria-label="${i+1}주차 시작 쪽"></div><div><label for="pg-b-${i}">끝 쪽</label><input id="pg-b-${i}" type="number" inputmode="numeric" min="1" max="${last}" placeholder="${last}" aria-label="${i+1}주차 끝 쪽"></div></div><button class="pgbtn" data-a="pg-go" data-v="${i}"${busy?' disabled':''}>${busy?'기록하는 중...':'✓ 읽음 기록하기'}</button><div class="sub" style="margin-top:4px">끝 쪽만 적고 눌러도 돼요. (이 주차 ${numFmt(from)}~${numFmt(last)}쪽)</div>`;
   h+=`<div class="row" style="margin-top:10px"><button class="ghost btn-s" data-a="pgchips" data-v="${i}" aria-expanded="${chipsOn?'true':'false'}">${chipsOn?'쪽별 칸 접기':'쪽별로 보기 · 취소'}</button></div>`;
   if(chipsOn){
