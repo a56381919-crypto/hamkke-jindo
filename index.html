@@ -17,9 +17,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
 <title>함께챌린지</title>
 <style>
-:root{color-scheme:light dark;--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#55604f;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6}
+:root{color-scheme:light dark;--bg:#fbf7ec;--card:#fffdf6;--ink:#2f3a2c;--sub:#55604f;--g:#5b8c5a;--gl:#e3eed9;--line:#e8e1cc;--warn:#c9822b;--wl:#fbebd3;--bl:#d9ecf0;--bk:#2f6f80;--tk:#4b5546;--tkbg:#f1eddd;--tkbd:#e2dac0;--now:#b4472f;--nowtx:#9e3a25;--nowbg:#fce9e3;--nowbd:#efc6b8}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6;--tk:#dde5d4;--tkbg:#2d3a2a;--tkbd:#43543d;--now:#bf5238;--nowtx:#ffc4b3;--nowbg:#43261f;--nowbd:#6a392d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1d261d;--card:#263226;--ink:#eef1e6;--sub:#c8d2c1;--g:#7fb37e;--gl:#33472f;--line:#3a4a37;--warn:#e0a258;--wl:#493a24;--bl:#243f46;--bk:#8cc7d6;--tk:#dde5d4;--tkbg:#2d3a2a;--tkbd:#43543d;--now:#bf5238;--nowtx:#ffc4b3;--nowbg:#43261f;--nowbd:#6a392d}
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}html,body{margin:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -94,6 +94,18 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 :root[data-theme="dark"] .tabs .tabbtn.on img{filter:drop-shadow(0 0 1px rgba(0,0,0,.35))}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700}
 .b-앞섬{background:var(--bl);color:var(--bk)}.b-정상{background:var(--gl);color:var(--g)}.b-지연{background:var(--wl);color:var(--warn)}.b-리더{background:var(--g);color:#fff}
+/* 주차 카드 제목 줄의 네모 배지 -------------------------------------------------
+   「1주차 [12/5~12/11] [분량:1~9쪽]」처럼 날짜와 분량을 배경이 있는 작은 네모에 담는다.
+   · 이번 주 카드는 「이번 주」 빨간 배지 + 날짜·분량 배지의 붉은 톤(.now)으로 강조한다.
+   · 320px 화면에서는 배지가 다음 줄로 넘어가므로 flex-wrap 으로 두고, 배지 높이를 24px 로
+     맞춰(글자 기준선 24px + 위아래 여백) 줄이 바뀌어도 삐뚤빼뚤하지 않게 한다.
+   · 색은 라이트/다크 각각 --tk(중립 베이지)·--now(붉은 강조) 묶음으로 바꾼다. */
+.wkrow{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.wkn{font-size:16px;font-weight:800;line-height:24px;letter-spacing:0;white-space:nowrap;color:var(--ink)}
+.wkb{display:inline-block;padding:0 8px;border:1px solid var(--tkbd);border-radius:8px;background:var(--tkbg);color:var(--tk);font-size:13px;font-weight:700;line-height:22px;letter-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wknow{display:inline-block;padding:0 9px;border-radius:8px;background:var(--now);color:#fff;font-size:12px;font-weight:800;line-height:22px;letter-spacing:0;white-space:nowrap}
+.wkrow.now .wkn{color:var(--nowtx)}
+.wkrow.now .wkb{border-color:var(--nowbd);background:var(--nowbg);color:var(--nowtx)}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .chip{position:relative;background:var(--card);border:2px solid var(--line);color:var(--ink);padding:10px 0;border-radius:12px}
 .chip.t{border-color:var(--g)}.chip.d{background:var(--g);border-color:var(--g);color:#fff}
@@ -626,9 +638,16 @@ function home(s){
   ${recOn(s)?recCard(s):''}
   ${phOn(s)?photoCard(s):''}
   <div class="cols">`;
-  const wsub=w=>`${md(w.s)}~${md(w.e)} · ${w.a}~${uTxt(w.b,s)}`;
+  /* 주차 제목 줄: 「이번 주 · 1주차 [12/5~12/11] [분량:1~9쪽]」
+     · 날짜와 분량을 배경이 있는 작은 네모(.wkb)에 담아 한눈에 읽히게 한다.
+     · 이번 주는 빨간 「이번 주」 배지 + 날짜·분량 배지의 붉은 톤(.wkrow.now)으로 강조한다.
+       모든 단위(강·회차·챕터·일차·쪽)와 접힌 주차 카드에 똑같이 쓴다. */
+  const tags=(w,i)=>{
+    const now=i===st.w;
+    return `<div class="wkrow${now?' now':''}"><b class="wkn">${i+1}주차</b>${now?'<span class="wknow">이번 주</span>':''}<span class="wkb">${md(w.s)}~${md(w.e)}</span><span class="wkb">분량:${numFmt(w.a)}~${numFmt(w.b)}${un(s)}</span></div>`;
+  };
   /* 큰 쪽 챌린지에서만 주차 제목 줄에 접기·펼치기 버튼을 둔다(기존 화면은 그대로). */
-  const head=(w,i,open)=>big?`<div class="row sp" style="gap:6px"><b style="flex:1 1 auto;min-width:0">${i===st.w?'이번 주 · ':''}${i+1}주차</b><button class="ghost btn-s" data-a="wopen" data-v="${i}" aria-expanded="${open?'true':'false'}" style="flex:0 0 auto">${open?'접기':'펼치기'}</button></div><div class="sub" style="margin-top:2px">${wsub(w)}</div>`:`<b>${i===st.w&&isPg?'이번 주 · ':''}${i+1}주차</b> <span class="sub">${wsub(w)}</span>`;
+  const head=(w,i,open)=>big?`<div class="row sp" style="gap:6px;align-items:flex-start">${tags(w,i)}<button class="ghost btn-s" data-a="wopen" data-v="${i}" aria-expanded="${open?'true':'false'}" style="flex:0 0 auto">${open?'접기':'펼치기'}</button></div>`:tags(w,i);
   const doneIn=(from,last)=>{let n=0;for(const k in d){const q=+k;if(q>=from&&q<=last)n++}return n};
   const idxs=W.slice(0,MAX_WEEKS).map((_,i)=>i);
   /* 이번 주 카드를 맨 위로: 큰 쪽 챌린지에서만 접었다 펴므로 그때는 늘, 쪽은 칸을 접어 두므로 늘 올린다. */
