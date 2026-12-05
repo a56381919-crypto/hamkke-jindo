@@ -589,7 +589,7 @@ function home(s){
   const uid=state.user.id,st=stat(s,uid),W=weeksOf(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
   const lim=maxOf(s),big=+s.total_lessons>MAX_N,isPg=un(s)==='쪽';
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
-  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}${isPg?' · 주차 카드에서 끝 쪽만 적으면 한 번에 기록돼요':(big?' · 주차는 눌러서 접었다 펼 수 있어요':'')}</div></div>
+  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${numFmt(st.n)} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}${isPg?' · 주차 카드에서 끝 쪽만 적으면 한 번에 기록돼요':(big?' · 주차는 눌러서 접었다 펼 수 있어요':'')}</div></div>
   ${recOn(s)?recCard(s):''}
   ${phOn(s)?photoCard(s):''}
   <div class="cols">`;
@@ -686,7 +686,7 @@ function status(s,lead){
     const pbtn=lead&&r.uid!==state.user.id&&phOn(s)?`<button class="${ppend?'':'ghost'} btn-s" data-a="phs" data-v="${r.uid}" title="사진 인증 ${pl.length}장 · 확인 안 함 ${ppend}장">📷 ${ppend||pl.length}</button>`:'';
     /* 리더는 자기 자신을 내보낼 수 없다. 리더가 아닌 참여자 줄에만 내보내기 버튼을 둔다. */
     const kbtn=lead&&r.uid!==s.leader_id?`<button class="ghost btn-s" data-a="kick-open" data-v="${r.uid}" title="${esc(nameOf(r.uid))} 님을 챌린지에서 내보내기">내보내기</button>`:'';
-    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${planMark(s,r.uid)}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}${kbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${r.n}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
+    h+=`<div class="fi"><div class="row sp" style="row-gap:6px;margin-bottom:10px"><b style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${esc(nameOf(r.uid))}${r.uid===s.leader_id?' 👑':''}${planMark(s,r.uid)}</b><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto">${btn}${rbtn}${pbtn}${kbtn}<span class="badge b-${r.label}">${r.label}</span></span></div>${bar(r.pct)}<div class="sub" style="margin-top:6px">${r.pct}% (${numFmt(r.n)}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료${sent.length?` · 💬 보낸 피드백 ${sent.length}개${unread?` (안 읽음 ${unread})`:''}`:''}</div></div>`;
   });
   h+=`</div><div class="card"><h2>최근 인증</h2>`;
   const feed=[];
@@ -711,7 +711,7 @@ function status(s,lead){
     /* 이어진 범위면 '13쪽~20쪽', 중간이 빈 묶음이면 '12쪽'처럼 개수로만 적는다(거짓 범위를 쓰지 않게). */
     const lbl=cont?`${uTxt(ns[0],s)}~${uTxt(ns[ns.length-1],s)}`:`${numFmt(ns.length)}${un(s)}`;
     const nt=g.items.map(x=>x.note).find(x=>x&&x.trim());
-    h+=`<div class="fi"><b>${esc(nameOf(g.uid))}</b> · ${lbl} 한 번에 완료 <span class="sub">${md(f.done_date)} · ${ns.length}${un(s)}</span>${nt?`<div class="sub">💬 ${esc(nt)}</div>`:''}</div>`;
+    h+=`<div class="fi"><b>${esc(nameOf(g.uid))}</b> · ${lbl} 한 번에 완료 <span class="sub">${md(f.done_date)} · ${numFmt(ns.length)}${un(s)}</span>${nt?`<div class="sub">💬 ${esc(nt)}</div>`:''}</div>`;
   });
   return h+(feed.length?'':'<div class="sub">아직 인증이 없어요.</div>')+'</div></div>';
 }
@@ -966,7 +966,7 @@ function modal(s){
   }
   else if(m.t==='fb'){
     const uid=m.uid,nm=nameOf(uid),r=stat(s,uid),sent=fbFor(s,uid);
-    b=`<h2>💬 ${esc(nm)}에게 피드백</h2><div class="sub">${r.pct}% (${r.n}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료</div>
+    b=`<h2>💬 ${esc(nm)}에게 피드백</h2><div class="sub">${r.pct}% (${numFmt(r.n)}/${uTag(s.total_lessons,s)}) · 이번 주 ${uTag(r.wk,s)} 완료</div>
     <label>어느 주차에 대한 피드백인가요?</label><select id="fb-w"><option value="">전체 (주차 상관없이)</option>${weeksOf(s,uid).map((w,i)=>`<option value="${i+1}"${m.week===i+1?' selected':''}>${i+1}주차 (${w.a}~${uTxt(w.b,s)})</option>`).join('')}</select>
     <label>피드백 내용</label><textarea id="fb-txt" rows="4" maxlength="500" placeholder="예: 이번 주는 3${un(s)}까지 잘 따라왔어요. 다음 주에는 4~6${un(s)} 목표로 해봐요!">${esc(m.draft||'')}</textarea>${err}
     <div class="row" style="margin-top:12px"><button data-a="fb-send" data-v="${uid}">보내기</button><button class="ghost" data-a="x">닫기</button></div>`;
