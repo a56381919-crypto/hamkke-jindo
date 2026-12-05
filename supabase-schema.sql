@@ -476,13 +476,14 @@ create policy "members_update_own_plan" on public.study_members
 revoke update on public.study_members from authenticated;
 grant update (plan_weeks) on public.study_members to authenticated;
 
--- 9. 진행 단위 (강 / 회차 / 챕터 / 일차)
---    챌린지마다 '3강' 대신 '3회차·3챕터·3일차'로 보여 준다. 기존 챌린지는 '강'.
+-- 9. 진행 단위 (강 / 회차 / 챕터 / 일차 / 쪽)
+--    챌린지마다 '3강' 대신 '3회차·3챕터·3일차·3쪽'으로 보여 준다. 기존 챌린지는 '강'.
+--    '쪽'은 책을 함께 읽을 때 페이지 수로 진도를 센다(2026-12-05 추가).
 alter table public.studies add column if not exists lesson_unit text not null default '강';
 
 alter table public.studies drop constraint if exists studies_lesson_unit_chk;
 alter table public.studies add constraint studies_lesson_unit_chk
-  check (lesson_unit in ('강','회차','챕터','일차'));
+  check (lesson_unit in ('강','회차','챕터','일차','쪽'));
 
 -- 10. 📢 공지사항
 --    챌린지마다 리더가 한 개의 공지를 올려 두고, 참여자 모두가 상세 화면 위에서 본다.

@@ -97,7 +97,7 @@ label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .chip{position:relative;background:var(--card);border:2px solid var(--line);color:var(--ink);padding:10px 0;border-radius:12px}
 .chip.t{border-color:var(--g)}.chip.d{background:var(--g);border-color:var(--g);color:#fff}
-/* 진도 칸의 진행 단위(강/회차/챕터/일차)는 숫자 옆에 작게 붙이고, 완료 표시는 칸 모서리에
+/* 진도 칸의 진행 단위(강/회차/챕터/일차/쪽)는 숫자 옆에 작게 붙이고, 완료 표시는 칸 모서리에
    겹쳐 두어 '10회차'처럼 두 자리 숫자도 한 줄에 들어가게 한다. */
 .chip .un{font-size:11px;font-weight:700;opacity:.75;margin-left:1px;letter-spacing:0}
 .chip .ck{position:absolute;top:1px;right:3px;font-size:9px;line-height:1;opacity:.9}
@@ -181,7 +181,7 @@ function applyPf(){
   r.style.setProperty('--g',dk?c[3]:c[1]);r.style.setProperty('--gl',dk?c[4]:c[2]);
 }
 
-/* 한 챌린지가 다루는 수량(강의·회차·챕터·일차)은 1~500까지만 쓴다.
+/* 한 챌린지가 다루는 수량(강의·회차·챕터·일차·쪽)은 1~500까지만 쓴다.
    이미 저장된 값이 이보다 크면(예: 100000000) 앱이 멈추지 않도록 그리는 개수를 여기서 자른다.
    MAX_N = 한 번에 그리는 칸 수, MAX_WEEKS = 한 번에 그리는 주차 카드 수 */
 const MAX_N=500,MAX_WEEKS=100;
@@ -231,9 +231,13 @@ const weeksOf=(s,uid)=>{
 const myWeeks=s=>weeksOf(s,state.user.id);
 const ownPlan=(s,uid)=>!!(uid&&uid!==s.leader_id&&planOn(s)&&mplanOf(s,uid));
 const planMark=(s,uid)=>ownPlan(s,uid)?` <span class="badge" style="background:var(--bl);color:var(--bk);font-size:11px;padding:1px 6px;vertical-align:2px" title="참여자가 스스로 정한 진도">자율</span>`:'';
-/* 진행 단위: 강 / 회차 / 챕터 / 일차 (챌린지마다 고른다) */
-const UNITS=['강','회차','챕터','일차'];
+/* 진행 단위: 강 / 회차 / 챕터 / 일차 / 쪽 (챌린지마다 고른다)
+   쪽은 책을 함께 읽을 때 쓴다('30쪽'처럼 페이지 수로 진도를 센다). */
+const UNITS=['강','회차','챕터','일차','쪽'];
 const un=s=>((s&&s.lesson_unit)||'강');
+/* 수량 칸 이름: 쪽일 때만 '전체 쪽 수', 나머지는 '전체 횟수'("전체 횟수 120쪽"이 어색하지 않게) */
+const cntLabel=u=>(u==='쪽'?'전체 쪽 수':'전체 횟수');
+const cntOf=s=>cntLabel(un(s));
 const uTxt=(n,s)=>`${numFmt(n)}${un(s)}`;
 const uTag=(n,s)=>`<span class="u">${numFmt(n)}${un(s)}</span>`;
 function curWeek(s,W){let r=-1;((W||s.weeks)||[]).forEach((w,i)=>{if(w.s<=T)r=i});return r}
@@ -477,13 +481,13 @@ function plan(s,lead){
   h+=`</div>`;
   if(!lead&&!mine)return h+`<div class="card">`+W.slice(0,MAX_WEEKS).map((w,i)=>`<div class="fi"><b>${i+1}주차</b> ${md(w.s)}~${md(w.e)} · <b>${w.a}~${uTxt(w.b,s)}</b></div>`).join('')+`</div>`+(W.length>MAX_WEEKS?`<div class="card"><div class="sub">주차가 너무 많아 앞 ${MAX_WEEKS}주차만 보여요.</div></div>`:'');
   if(lead){
-    h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${s.start_date||''}</span><input type="date" value="${s.start_date||''}" data-a="sf" data-f="start_date" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${s.end_date||''}</span><input type="date" value="${s.end_date||''}" data-a="sf" data-f="end_date" aria-label="챌린지 종료일"></div></div></div><label>전체 횟수</label><input type="number" value="${s.total_lessons}" min="1" max="${MAX_N}" inputmode="numeric" data-a="sf" data-f="total_lessons"><div class="sub" style="margin-top:4px">1 ~ ${numFmt(MAX_N)}까지 넣을 수 있어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div></div>
+    h+=`<div class="cols"><div class="card"><h2>전체 일정</h2><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${s.start_date||''}</span><input type="date" value="${s.start_date||''}" data-a="sf" data-f="start_date" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${s.end_date||''}</span><input type="date" value="${s.end_date||''}" data-a="sf" data-f="end_date" aria-label="챌린지 종료일"></div></div></div><label>${cntOf(s)}</label><input type="number" value="${s.total_lessons}" min="1" max="${MAX_N}" inputmode="numeric" data-a="sf" data-f="total_lessons"><div class="sub" style="margin-top:4px">1 ~ ${numFmt(MAX_N)}까지 넣을 수 있어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="m-auto">주차 자동 나누기</button></div></div>
     <div class="card"><h2>일정 한꺼번에 밀기</h2><select id="shw" aria-label="어느 주차부터 밀지">${s.weeks.map((w,i)=>`<option value="${i}">${i+1}주차부터</option>`).join('')}</select><label>며칠</label><input id="shd" type="number" min="1" max="3650" value="7"><div class="row" style="margin-top:10px"><button data-a="shift" data-v="1">⏩ 미루기</button><button class="ghost" data-a="shift" data-v="-1">⏪ 당기기</button></div></div></div>`;
   }else{
     h+=`<div class="card"><h2>내 진도 다시 나누기</h2><div class="sub">챌린지 기간(<span class="date">${s.start_date} ~ ${s.end_date}</span>)과 전체 ${uTag(s.total_lessons,s)}에 맞춰 주차를 새로 나눠요. 리더 계획은 그대로 두고 내 진도만 바뀌어요.</div><div class="row" style="margin-top:10px"><button class="ghost" data-a="mplan-auto">🔄 주차 자동 나누기</button></div></div>`;
   }
   W.slice(0,MAX_WEEKS).forEach((w,i)=>{h+=`<div class="card"><div class="row sp"><b>${i+1}주차</b><button class="warn" data-a="pdel" data-v="${i}" style="min-height:36px;padding:4px 10px">삭제</button></div><div class="row dpair"><div><label>시작일</label>${d(w.s,i,'s',(i+1)+'주차 시작일')}</div><div><label>종료일</label>${d(w.e,i,'e',(i+1)+'주차 종료일')}</div></div><div class="row"><div style="flex:1"><label>시작 ${un(s)}</label>${f(w.a,i,'a','number')}</div><div style="flex:1"><label>끝 ${un(s)}</label>${f(w.b,i,'b','number')}</div></div>${chk(s,i,W,!lead)}</div>`});
-  return (W.length>MAX_WEEKS?`<div class="card"><div class="sub">주차가 너무 많아 앞 ${MAX_WEEKS}주차만 보여요. 「주차 자동 나누기」로 다시 나누면 깔끔해져요.</div></div>`:'')+h+`<button data-a="padd">+ 주차 추가</button>`+(lead?'':`<div class="sub" style="margin-top:8px">챌린지 기간과 전체 횟수는 리더가 정해요.</div>`);
+  return (W.length>MAX_WEEKS?`<div class="card"><div class="sub">주차가 너무 많아 앞 ${MAX_WEEKS}주차만 보여요. 「주차 자동 나누기」로 다시 나누면 깔끔해져요.</div></div>`:'')+h+`<button data-a="padd">+ 주차 추가</button>`+(lead?'':`<div class="sub" style="margin-top:8px">챌린지 기간과 ${cntOf(s)}는 리더가 정해요.</div>`);
 }
 
 function matrix(s,mem){
@@ -770,7 +774,7 @@ function phsSheet(s,m){
 function modal(s){
   const m=state.modal;if(!m)return'';let b='';
   const err=state.merr?`<div class="err">${esc(state.merr)}</div>`:'';
-  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 첫걸음"><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${T}</span><input id="n3" type="date" value="${T}" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${add(T,55)}</span><input id="n4" type="date" value="${add(T,55)}" aria-label="챌린지 종료일"></div></div></div><label>진행 단위</label><select id="n-unit">${UNITS.map(u=>`<option value="${u}">${u}</option>`).join('')}</select><label>전체 횟수</label><input id="n5" type="number" value="40" min="1" max="${MAX_N}" inputmode="numeric"><div class="sub" id="n5-hint" style="margin-top:4px">1 ~ ${numFmt(MAX_N)}까지 넣을 수 있어요.</div><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여</option><option value="manager">👑 리더 (관리자)</option></select>
+  if(m.t==='new')b=`<h2>새 챌린지 만들기</h2><label>그룹 이름</label><input id="n1" placeholder="예: 아침 영어 챌린지"><label>공부할 교재</label><input id="n2" placeholder="예: 기초 영어 첫걸음"><div class="row dpair"><div><label>시작일</label><div class="dwrap"><span class="dbox">${T}</span><input id="n3" type="date" value="${T}" aria-label="챌린지 시작일"></div></div><div><label>종료일</label><div class="dwrap"><span class="dbox">${add(T,55)}</span><input id="n4" type="date" value="${add(T,55)}" aria-label="챌린지 종료일"></div></div></div><label>진행 단위</label><select id="n-unit">${UNITS.map(u=>`<option value="${u}">${u}</option>`).join('')}</select><label id="n5-label">${cntLabel(UNITS[0])}</label><input id="n5" type="number" value="40" min="1" max="${MAX_N}" inputmode="numeric"><div class="sub" id="n5-hint" style="margin-top:4px">1 ~ ${numFmt(MAX_N)}까지 넣을 수 있어요.</div><label>내 역할</label><select id="n-role"><option value="member">🙋 함께 참여</option><option value="manager">👑 리더 (관리자)</option></select>
     <div style="margin-top:12px"><b style="font-size:14px">진도 운영 방식</b>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="0" checked style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>리더가 정한 진도로 진행<br><span class="sub">참여자는 진도를 바꿀 수 없어요</span></span></label>
     <label style="display:flex;align-items:flex-start;gap:8px;color:var(--ink);margin:8px 0 0"><input type="radio" name="n-plan" value="1" style="width:22px;height:22px;flex:0 0 auto;padding:0;margin-top:1px"><span>참여자 스스로 진도 변경 가능<br><span class="sub">참여자가 고친 진도는 그 사람 화면에만 쓰여요</span></span></label></div>
@@ -848,7 +852,7 @@ function modal(s){
     <div class="sub" style="margin-top:10px">내보낸 사람은 다시 초대 코드로 들어올 수 있지만, 지운 기록은 돌아오지 않아요.</div>${err}
     <div class="row" style="margin-top:14px"><button class="warn" data-a="kick-go" data-v="${uid}" ${state.busy?'disabled':''}>${state.busy?'내보내는 중...':'내보내기'}</button><button class="ghost" data-a="x">취소</button></div>`;
   }
-  else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 전체 횟수에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
+  else if(m.t==='auto')b=`<h2>주차 계획을 새로 나눌까요?</h2><div class="sub">기간과 ${cntOf(s)}에 맞춰 주차를 다시 계산합니다. 기존 주차 설정은 바뀌어요.</div><div class="row" style="margin-top:14px"><button data-a="auto-ok">새로 나누기</button><button class="ghost" data-a="x">취소</button></div>`;
   else if(m.t==='skin')b=skinUI();
   else if(m.t==='les'){
     const x=((state.done[s.id]&&state.done[s.id][state.user.id])||{})[m.n];
@@ -864,7 +868,7 @@ function sizeBanner(s,lead){
   if(!overRange(s))return'';
   const tot=numFmt(s.total_lessons);
   const bw=(s.weeks||[]).reduce((a,w)=>Math.max(a,+w.b||0),0);
-  return `<div class="card" style="background:var(--wl);border-color:var(--warn)"><div class="row sp" style="gap:6px;align-items:flex-start"><b style="flex:1 1 auto;min-width:0;word-break:keep-all">⚠️ 설정한 수량이 너무 커요</b>${lead?`<button class="btn-s" data-a="fix-go" style="flex:0 0 auto">계획에서 고치기</button>`:''}</div><div class="sub" style="margin-top:4px;color:var(--ink)">설정한 수량이 너무 커서 ${numFmt(MAX_N)}까지만 표시해요. 계획에서 수정하거나 챌린지를 정리해 주세요.</div><div class="sub" style="margin-top:4px">지금 저장된 값: 전체 <b>${tot}${un(s)}</b>${bw>MAX_N?` · 주차 끝 번호 ${numFmt(bw)}`:''} (1~${numFmt(MAX_N)}까지 가능)${lead?`<br>「계획」에서 전체 횟수를 ${numFmt(MAX_N)} 이하로 고치고 「주차 자동 나누기」를 누르면 깔끔해져요.`:''}</div></div>`;
+  return `<div class="card" style="background:var(--wl);border-color:var(--warn)"><div class="row sp" style="gap:6px;align-items:flex-start"><b style="flex:1 1 auto;min-width:0;word-break:keep-all">⚠️ 설정한 수량이 너무 커요</b>${lead?`<button class="btn-s" data-a="fix-go" style="flex:0 0 auto">계획에서 고치기</button>`:''}</div><div class="sub" style="margin-top:4px;color:var(--ink)">설정한 수량이 너무 커서 ${numFmt(MAX_N)}까지만 표시해요. 계획에서 수정하거나 챌린지를 정리해 주세요.</div><div class="sub" style="margin-top:4px">지금 저장된 값: 전체 <b>${tot}${un(s)}</b>${bw>MAX_N?` · 주차 끝 번호 ${numFmt(bw)}`:''} (1~${numFmt(MAX_N)}까지 가능)${lead?`<br>「계획」에서 ${cntOf(s)}를 ${numFmt(MAX_N)} 이하로 고치고 「주차 자동 나누기」를 누르면 깔끔해져요.`:''}</div></div>`;
 }
 
 /* ---------- 📦 지난 챌린지 목록 ----------
@@ -1345,7 +1349,7 @@ document.addEventListener('click',async e=>{
   if(a==='ph-nodel'){state.confirmPdel='';render();return}
   if(a==='ph-noclear'){state.confirmPclr='';render();return}
 
-  if(a==='fix-go'){if(!s||!isL(s))return;state.tab='plan';state.msg=`전체 횟수를 1~${numFmt(MAX_N)} 사이로 고치고 「주차 자동 나누기」를 눌러 주세요.`;render();return}
+  if(a==='fix-go'){if(!s||!isL(s))return;state.tab='plan';state.msg=`${cntOf(s)}를 1~${numFmt(MAX_N)} 사이로 고치고 「주차 자동 나누기」를 눌러 주세요.`;render();return}
   if(a==='home-go'){goHome();return}
   if(a==='bg'){if(e.target!==t)return;closeModal();return}
   if(a==='x'){closeModal();return}
@@ -1538,13 +1542,13 @@ document.addEventListener('click',async e=>{
   if(a==='create'){
     const name=$('n1').value.trim(),rawTot=($('n5').value||'').trim(),totN=Number(rawTot),st0=$('n3').value||T,en0=$('n4').value||add(T,55);
     const role=$('n-role')?$('n-role').value:'member';
+    const unitEl=$('n-unit'),unit=unitEl&&UNITS.includes(unitEl.value)?unitEl.value:'강';
     if(!name){state.merr='그룹 이름을 입력해 주세요.';render();return}
-    if(!rawTot||!Number.isFinite(totN)||totN<1||totN>MAX_N||totN!==Math.round(totN)){state.merr=`전체 횟수는 1~${numFmt(MAX_N)} 사이 숫자로 넣어 주세요.`;render();return}
+    if(!rawTot||!Number.isFinite(totN)||totN<1||totN>MAX_N||totN!==Math.round(totN)){state.merr=`${cntLabel(unit)}는 1~${numFmt(MAX_N)} 사이 숫자로 넣어 주세요.`;render();return}
     const tot=Math.round(totN);
     if(en0<=st0){state.merr='종료일이 시작일보다 늦어야 해요.';render();return}
     const weeks=autoWeeks(st0,en0,tot),code=Math.random().toString(36).slice(2,8).toUpperCase();
     const enR=!!($('n-rec')&&$('n-rec').checked),enP=!!($('n-photo')&&$('n-photo').checked);
-    const unitEl=$('n-unit'),unit=unitEl&&UNITS.includes(unitEl.value)?unitEl.value:'강';
     const apEl=document.querySelector('input[name="n-plan"]:checked');
     const allowPlan=!!(apEl&&apEl.value==='1');
     const{data:ns,error}=await sb.from('studies').insert({
@@ -1600,7 +1604,7 @@ document.addEventListener('click',async e=>{
     const wasBig=overN(s.total_lessons);
     s.total_lessons=clampN(s.total_lessons);
     s.weeks=autoWeeks(s.start_date,s.end_date,s.total_lessons);
-    state.modal=null;state.msg=wasBig?`주차를 새로 나눴어요. 전체 횟수는 ${numFmt(MAX_N)}로 맞췄어요.`:'주차를 새로 나눴어요.';
+    state.modal=null;state.msg=wasBig?`주차를 새로 나눴어요. ${cntOf(s)}는 ${numFmt(MAX_N)}로 맞췄어요.`:'주차를 새로 나눴어요.';
     await saveWeeks(s);render();return;
   }
   if(a==='del-go'){
@@ -1661,6 +1665,11 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.type==='date')syncDateBox(t);
+  if(t.id==='n-unit'){
+    /* 단위를 고르면 수량 칸 이름이 바로 따라 바뀐다(쪽 → '전체 쪽 수'). 다시 그리지 않아 적던 값은 남는다. */
+    const lb=$('n5-label');if(lb)lb.textContent=cntLabel(t.value);
+    return;
+  }
   if(t.id==='n5'){
     /* 한도를 넘는 수를 넣고 칸을 떠나면 그 자리에서 500으로 맞추고 알려 준다.
        다시 그리지 않으므로 이미 적은 그룹 이름·교재는 그대로 남는다. */
@@ -1702,7 +1711,7 @@ document.addEventListener('change',async e=>{
     if(isQty){
       const raw=Number(t.value);val=clampN(raw);
       if(!Number.isFinite(raw)||raw<1||raw>MAX_N||raw!==Math.round(raw)){
-        state.msg=`${k==='total_lessons'?'전체 횟수':'주차 번호'}는 1~${numFmt(MAX_N)}까지만 넣을 수 있어요. ${numFmt(val)}로 맞췄어요.`;
+        state.msg=`${k==='total_lessons'?cntOf(s):'주차 번호'}는 1~${numFmt(MAX_N)}까지만 넣을 수 있어요. ${numFmt(val)}로 맞췄어요.`;
       }
     }
     if(isL(s)){
