@@ -470,7 +470,7 @@ function home(s){
   const uid=state.user.id,st=stat(s,uid),W=weeksOf(s,uid),d=(state.done[s.id]&&state.done[s.id][uid])||{};
   const lim=maxOf(s),big=+s.total_lessons>MAX_N;
   let h=fbBanner(s)+`<div class="card"><div class="row sp"><h2 style="margin:0">내 진도율 ${st.pct}%</h2><span class="badge b-${st.label}">${st.label}</span></div>
-  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}${big?' · 다른 주차는 눌러서 펼쳐요':''}</div></div>
+  ${bar(st.pct)}<div class="sub" style="margin-top:6px">${st.n} / ${uTag(s.total_lessons,s)} 완료${st.w>=0?` · 이번 주 목표 <span class="u">${W[st.w].a}~${uTxt(W[st.w].b,s)}</span>`:' · 아직 시작 전이에요'}${ownPlan(s,uid)?' · 내가 정한 진도':''}${big?' · 주차는 눌러서 접었다 펼 수 있어요':''}</div></div>
   ${recOn(s)?recCard(s):''}
   ${phOn(s)?photoCard(s):''}
   <div class="cols">`;
@@ -1300,7 +1300,7 @@ document.addEventListener('click',async e=>{
     if(!UNITS.includes(v)||un(s)===v)return;
     /* 쪽 2,000짜리 챌린지를 500개짜리 단위(강·회차·챕터·일차)로 바꾸면 수량이 상한을 넘는다.
        저장 전에 막고, 전체 수를 먼저 줄이도록 안내한다(기록은 그대로). */
-    if(+s.total_lessons>limitOfU(v)){state.msg=`전체 ${uTag(s.total_lessons,s)}라 '${v}'로는 바꿀 수 없어요. 「계획」에서 전체 수를 ${numFmt(limitOfU(v))} 이하로 줄인 뒤 바꿔 주세요.`;render();return}
+    if(+s.total_lessons>limitOfU(v)){state.msg=`전체 ${numFmt(s.total_lessons)}${un(s)}이라 '${v}'로는 바꿀 수 없어요. 「계획」에서 전체 수를 ${numFmt(limitOfU(v))} 이하로 줄인 뒤 바꿔 주세요.`;render();return}
     const{data,error}=await sb.from('studies').update({lesson_unit:v}).eq('id',s.id).select().single();
     if(error){state.msg='진행 단위를 저장하지 못했어요: '+error.message;render();return}
     Object.assign(s,data);
