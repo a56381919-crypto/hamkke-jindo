@@ -595,7 +595,7 @@ function home(s){
   <div class="cols">`;
   const wsub=w=>`${md(w.s)}~${md(w.e)} · ${w.a}~${uTxt(w.b,s)}`;
   /* 큰 쪽 챌린지에서만 주차 제목 줄에 접기·펼치기 버튼을 둔다(기존 화면은 그대로). */
-  const head=(w,i,open)=>big?`<div class="row sp" style="gap:6px"><b style="flex:1 1 auto;min-width:0">${i===st.w?'이번 주 · ':''}${i+1}주차</b><button class="ghost btn-s" data-a="wopen" data-v="${i}" aria-expanded="${open?'true':'false'}" style="flex:0 0 auto">${open?'접기':'펼치기'}</button></div><div class="sub" style="margin-top:2px">${wsub(w)}</div>`:`<b>${i+1}주차</b> <span class="sub">${wsub(w)}</span>`;
+  const head=(w,i,open)=>big?`<div class="row sp" style="gap:6px"><b style="flex:1 1 auto;min-width:0">${i===st.w?'이번 주 · ':''}${i+1}주차</b><button class="ghost btn-s" data-a="wopen" data-v="${i}" aria-expanded="${open?'true':'false'}" style="flex:0 0 auto">${open?'접기':'펼치기'}</button></div><div class="sub" style="margin-top:2px">${wsub(w)}</div>`:`<b>${i===st.w&&isPg?'이번 주 · ':''}${i+1}주차</b> <span class="sub">${wsub(w)}</span>`;
   const doneIn=(from,last)=>{let n=0;for(const k in d){const q=+k;if(q>=from&&q<=last)n++}return n};
   const idxs=W.slice(0,MAX_WEEKS).map((_,i)=>i);
   /* 이번 주 카드를 맨 위로: 큰 쪽 챌린지에서만 접었다 펴므로 그때는 늘, 쪽은 칸을 접어 두므로 늘 올린다. */
